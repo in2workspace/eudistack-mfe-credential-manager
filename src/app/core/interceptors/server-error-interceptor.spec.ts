@@ -307,7 +307,7 @@ it('should handle errors silently for IAM endpoint and rethrow error', done => {
 
     // The segment boundaries matter: an API path that merely contains the word is not an asset.
     it.each([
-      ['/api/v1/issuances', 'an API path'],
+      ['/api/v1/organizations', 'an API path'],
       ['/admin/v1/credential-assets', 'a path ending in the word'],
     ])('should still show the dialog for %s (%s)', url => {
       const httpErrorResponse = new HttpErrorResponse({ status: 404, statusText: 'Not Found', url });
@@ -427,12 +427,36 @@ it('should handle errors silently for IAM endpoint and rethrow error', done => {
       expect(dialogServiceSpy.openErrorInfoDialog).not.toHaveBeenCalled();
     });
 
-    it('should still show the dialog for a failed GET of the issuance list', () => {
-      const httpErrorResponse = new HttpErrorResponse({ status: 500, statusText: 'Server Error', url });
+    // EUD-376: the attestation list shows the message of the query API above the table, with its retry.
+    it('should rethrow a failed GET of the issuance list without a dialog, logging only status and type', () => {
+      const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+      const httpErrorResponse = new HttpErrorResponse({
+        status: 500,
+        statusText: 'Server Error',
+        url,
+        error: { type: 'internal_error', detail: 'María García López' },
+      });
+      httpHandler.handle.mockReturnValue(throwError(() => httpErrorResponse));
+
+      let seen: HttpErrorResponse | undefined;
+      interceptor.intercept({ url, method: 'GET' } as HttpRequest<any>, httpHandler).subscribe({
+        next: () => fail('expected an error, not a response'),
+        error: (err: HttpErrorResponse) => (seen = err),
+      });
+
+      expect(seen?.status).toBe(500);
+      expect(dialogServiceSpy.openErrorInfoDialog).not.toHaveBeenCalled();
+      expect(consoleError).toHaveBeenCalledWith('Handled silently (query API):', 500, 'internal_error');
+      expect(JSON.stringify(consoleError.mock.calls)).not.toContain('María');
+    });
+
+    it('should still show the dialog for a failed GET of the detail, until the panel handles it', () => {
+      const detailUrl = `${url}/3f2b8c1e-0a52-4d0e-9b7a-0a1b2c3d4e5f`;
+      const httpErrorResponse = new HttpErrorResponse({ status: 500, statusText: 'Server Error', url: detailUrl });
       httpHandler.handle.mockReturnValue(throwError(() => httpErrorResponse));
       translateServiceSpy.instant.mockReturnValue('error.internal_server');
 
-      interceptor.intercept({ url, method: 'GET' } as HttpRequest<any>, httpHandler).subscribe({
+      interceptor.intercept({ url: detailUrl, method: 'GET' } as HttpRequest<any>, httpHandler).subscribe({
         next: () => fail('expected an error, not a response'),
         error: () => undefined,
       });
@@ -518,7 +542,7 @@ it('should handle errors silently for IAM endpoint and rethrow error', done => {
     });
 
     it('should still show the dialog for a 410 on an unrelated path', () => {
-      const url = '/issuer/api/v1/issuances';
+      const url = '/issuer/api/v1/organizations';
       const httpErrorResponse = new HttpErrorResponse({ status: 410, statusText: 'Gone', url });
       httpHandler.handle.mockReturnValue(throwError(() => httpErrorResponse));
       translateServiceSpy.instant.mockReturnValue('error.unknown_error');

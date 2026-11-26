@@ -259,6 +259,38 @@
     }
   },
   "credentialManagement": {
+    "statusLabel": {
+      "DRAFT": "Draft",
+      "ISSUED": "Issued",
+      "VALID": "Valid",
+      "REVOKED": "Revoked",
+      "EXPIRED": "Expired",
+      "WITHDRAWN": "Withdrawn",
+      "ARCHIVED": "Archived",
+      "unknown": "Unknown"
+    },
+    "columns": {
+      "entry": "Entry",
+      "subject": "Subject",
+      "status": "Status",
+      "delivery": "Delivery",
+      "validity": "Validity",
+      "created": "Created",
+      "organization": "Organization",
+      "tenant": "Tenant",
+      "action": "Action"
+    },
+    "delivery": {
+      "email": "Email",
+      "ui": "QR",
+      "direct": "Direct"
+    },
+    "listFilters": {
+      "status": "Status",
+      "statusDefault": "Status: all but Withdrawn",
+      "entry": "Entry",
+      "allEntries": "All"
+    },
     "messages": {
       "list": {
         "internalError": "The list could not be loaded. Try again in a few minutes."
@@ -716,21 +748,6 @@
     "credentialType": "Credential type",
     "credentialStatus": "Credential status",
     "resultsCount": "{{count}} results"
-  },
-  "pagination": {
-    "back": "Back",
-    "next": "Next",
-    "resultsPerPage": "Results per page",
-    "label": "Pagination",
-    "page": "Page {{page}}"
-  },
-  "sort": {
-    "label": "Sort by:",
-    "recentlyAdded": "Recently added",
-    "oldestAdded": "Oldest added",
-    "subjectAsc": "Subject (A-Z)",
-    "subjectDesc": "Subject (Z-A)",
-    "custom": "Custom"
   },
   "audit": {
     "title": "Audit",

@@ -259,6 +259,38 @@
     }
   },
   "credentialManagement": {
+    "statusLabel": {
+      "DRAFT": "Borrador",
+      "ISSUED": "Emitida",
+      "VALID": "Válida",
+      "REVOKED": "Revocada",
+      "EXPIRED": "Expirada",
+      "WITHDRAWN": "Retirada",
+      "ARCHIVED": "Archivada",
+      "unknown": "Desconocido"
+    },
+    "columns": {
+      "entry": "Entrada",
+      "subject": "Sujeto",
+      "status": "Estado",
+      "delivery": "Entrega",
+      "validity": "Vigencia",
+      "created": "Creado",
+      "organization": "Organización",
+      "tenant": "Tenant",
+      "action": "Acción"
+    },
+    "delivery": {
+      "email": "Correo",
+      "ui": "QR",
+      "direct": "Directa"
+    },
+    "listFilters": {
+      "status": "Estado",
+      "statusDefault": "Estado: todos menos Retirada",
+      "entry": "Entrada",
+      "allEntries": "Todas"
+    },
     "messages": {
       "list": {
         "internalError": "No se ha podido cargar el listado. Inténtalo de nuevo en unos minutos."
@@ -716,21 +748,6 @@
     "credentialType": "Tipo de credencial",
     "credentialStatus": "Estado de la credencial",
     "resultsCount": "{{count}} resultados"
-  },
-  "pagination": {
-    "back": "Atrás",
-    "next": "Siguiente",
-    "resultsPerPage": "Resultados por página",
-    "label": "Paginación",
-    "page": "Página {{page}}"
-  },
-  "sort": {
-    "label": "Ordenar por:",
-    "recentlyAdded": "Añadidas recientemente",
-    "oldestAdded": "Añadidas hace más tiempo",
-    "subjectAsc": "Sujeto (A-Z)",
-    "subjectDesc": "Sujeto (Z-A)",
-    "custom": "Personalizado"
   },
   "audit": {
     "title": "Auditoría",

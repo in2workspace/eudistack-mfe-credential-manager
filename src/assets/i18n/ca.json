@@ -258,6 +258,38 @@
     }
   },
   "credentialManagement": {
+    "statusLabel": {
+      "DRAFT": "Esborrany",
+      "ISSUED": "Emesa",
+      "VALID": "Vàlida",
+      "REVOKED": "Revocada",
+      "EXPIRED": "Caducada",
+      "WITHDRAWN": "Retirada",
+      "ARCHIVED": "Arxivada",
+      "unknown": "Desconegut"
+    },
+    "columns": {
+      "entry": "Entrada",
+      "subject": "Subjecte",
+      "status": "Estat",
+      "delivery": "Lliurament",
+      "validity": "Vigència",
+      "created": "Creat",
+      "organization": "Organització",
+      "tenant": "Tenant",
+      "action": "Acció"
+    },
+    "delivery": {
+      "email": "Correu",
+      "ui": "QR",
+      "direct": "Directa"
+    },
+    "listFilters": {
+      "status": "Estat",
+      "statusDefault": "Estat: tots menys Retirada",
+      "entry": "Entrada",
+      "allEntries": "Totes"
+    },
     "messages": {
       "list": {
         "internalError": "No s'ha pogut carregar el llistat. Torna-ho a provar d'aquí a uns minuts."
@@ -715,20 +747,5 @@
     "credentialType": "Tipus de credencial",
     "credentialStatus": "Estat de la credencial",
     "resultsCount": "{{count}} resultats"
-  },
-  "pagination": {
-    "back": "Enrere",
-    "next": "Següent",
-    "resultsPerPage": "Resultats per pàgina",
-    "label": "Paginació",
-    "page": "Pàgina {{page}}"
-  },
-  "sort": {
-    "label": "Ordenar per:",
-    "recentlyAdded": "Afegides recentment",
-    "oldestAdded": "Afegides fa més temps",
-    "subjectAsc": "Subjecte (A-Z)",
-    "subjectDesc": "Subjecte (Z-A)",
-    "custom": "Personalitzat"
   }
 }

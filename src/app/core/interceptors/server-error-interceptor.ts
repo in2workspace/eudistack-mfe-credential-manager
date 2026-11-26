@@ -54,6 +54,12 @@ export class ServeErrorInterceptor implements HttpInterceptor {
           this.logHandledSilentlyError(error);
           return throwError(() => error);
         }
+        // The attestation list (GET /api/v1/issuances) shows the message of every answer of the query API above
+        // the table, with its retry (design EUD-303 AD-4); a dialog on top would hide it.
+        if (this.isIssuanceListRead(request)) {
+          this.logIssuanceQueryError(error);
+          return throwError(() => error);
+        }
         // The issuance submit (POST /api/v1/issuances) owns its failure UX: CredentialIssuanceService
         // opens the "could not create" dialog with the business reason when the Issuer gives one
         // (I-03). Answering here too would put a generic "forbidden"/"unknown" text in front of it --
@@ -121,6 +127,12 @@ export class ServeErrorInterceptor implements HttpInterceptor {
     return path.endsWith(API_PATH.ATTESTATION_CATALOG);
   }
 
+  private isIssuanceListRead(request: HttpRequest<unknown>): boolean {
+    if (request.method !== 'GET') return false;
+    const path = /^https?:\/\//.test(request.url) ? new URL(request.url).pathname : request.url;
+    return path.endsWith(API_PATH.PROCEDURES);
+  }
+
   private isIssuanceSubmit(request: HttpRequest<unknown>): boolean {
     if (request.method !== 'POST') return false;
     const path = /^https?:\/\//.test(request.url) ? new URL(request.url).pathname : request.url;
@@ -165,6 +177,15 @@ export class ServeErrorInterceptor implements HttpInterceptor {
   private logAuditError(error: HttpErrorResponse): void {
     const type: unknown = error.error?.type;
     console.error('Handled silently (audit API):', error.status, typeof type === 'string' ? type : undefined);
+  }
+
+  /**
+   * A query of the attestation section can carry personal data in its answer, and a search in its body, so only
+   * the status and the problem type reach the console.
+   */
+  private logIssuanceQueryError(error: HttpErrorResponse): void {
+    const type: unknown = error.error?.type;
+    console.error('Handled silently (query API):', error.status, typeof type === 'string' ? type : undefined);
   }
 
   private logHandledSilentlyError(error: Error): void{

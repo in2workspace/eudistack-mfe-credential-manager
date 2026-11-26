@@ -137,6 +137,45 @@ describe('CredentialIssuerMetadataService', () => {
     });
   });
 
+  // EUD-376: the attestation list names each catalogue entry by the metadata.
+  describe('getDisplayName()', () => {
+    const load = (): void => {
+      service.loadMetadata().subscribe();
+      httpMock.expectOne(environment.server_url + API_PATH.CREDENTIAL_ISSUER_METADATA).flush({
+        credential_issuer: 'https://example.com',
+        credential_configurations_supported: {
+          'doctor.sd.1': {
+            format: 'dc+sd-jwt',
+            credential_metadata: { display: [{ name: 'Doctor ID', locale: 'en' }, { name: 'Médico', locale: 'es' }], claims: [] },
+          },
+          'label.w3c.1': { format: 'jwt_vc_json', credential_metadata: { display: [{ name: 'Etiqueta', locale: 'es' }], claims: [] } },
+          'bare.sd.1': { format: 'dc+sd-jwt' },
+        },
+      });
+    };
+
+    it('gives the name in the language asked for, ignoring the region', () => {
+      load();
+
+      expect(service.getDisplayName('doctor.sd.1', 'es-ES')).toBe('Médico');
+    });
+
+    it('falls back to English, then to the first name declared', () => {
+      load();
+
+      expect(service.getDisplayName('doctor.sd.1', 'ca')).toBe('Doctor ID');
+      expect(service.getDisplayName('label.w3c.1', 'ca')).toBe('Etiqueta');
+    });
+
+    it('gives nothing for an entry without a name, an unknown entry, or before the metadata is loaded', () => {
+      expect(service.getDisplayName('doctor.sd.1', 'es')).toBeUndefined();
+      load();
+
+      expect(service.getDisplayName('bare.sd.1', 'es')).toBeUndefined();
+      expect(service.getDisplayName('gone.sd.1', 'es')).toBeUndefined();
+    });
+  });
+
   describe('findConfigurationsForType()', () => {
     it('should return empty array when metadata not loaded', () => {
       const result = service.findConfigurationsForType('learcredential.employee');

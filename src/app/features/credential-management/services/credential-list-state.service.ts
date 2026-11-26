@@ -1,0 +1,197 @@
+import { computed, inject, Injectable, Signal, signal } from '@angular/core';
+import { catchError, map, Observable, of, Subject, switchMap } from 'rxjs';
+import {
+  ISSUANCE_LIFE_CYCLE_STATUSES,
+  IssuanceFilters,
+  IssuanceLifeCycleStatus,
+  IssuanceList,
+  IssuanceSummary,
+} from 'src/app/core/models/dto/issuance-query.dto';
+import { IssuanceQueryService } from 'src/app/core/services/issuance-query.service';
+import { IssuanceMessage, toIssuanceMessage } from '../helpers/issuance-query-error.helpers';
+
+/** The two views of the section: the main one and the archived one (design EUD-303 AD-6). */
+export type IssuanceListMode = 'main' | 'archived';
+
+/** `idle` before the first request; `loading` for a first page, `loadingMore` for a next one. */
+export type IssuanceListPhase = 'idle' | 'loading' | 'loadingMore' | 'ready' | 'error';
+
+/** What the person chose. An empty state list means the default of the view. */
+export interface IssuanceListFilters {
+  statuses: readonly IssuanceLifeCycleStatus[];
+  entry: string | null;
+}
+
+/** Main view by default: every state but Withdrawn and Archived (PRD EUD-303 §5). */
+export const MAIN_VIEW_DEFAULT_STATUSES: readonly IssuanceLifeCycleStatus[] =
+  ISSUANCE_LIFE_CYCLE_STATUSES.filter(status => status !== 'WITHDRAWN' && status !== 'ARCHIVED');
+
+/** The state filter of the main view never offers Archived: that is the archived view (FR-11). */
+export const MAIN_VIEW_FILTERABLE_STATUSES: readonly IssuanceLifeCycleStatus[] =
+  ISSUANCE_LIFE_CYCLE_STATUSES.filter(status => status !== 'ARCHIVED');
+
+const NO_FILTERS: IssuanceListFilters = { statuses: [], entry: null };
+
+/** Read-only view of the state of one mode, for the list component. */
+export interface IssuanceListView {
+  readonly filters: Signal<IssuanceListFilters>;
+  readonly rows: Signal<IssuanceSummary[]>;
+  readonly nextCursor: Signal<string | null>;
+  readonly phase: Signal<IssuanceListPhase>;
+  readonly error: Signal<IssuanceMessage | null>;
+  readonly hasActiveFilters: Signal<boolean>;
+}
+
+interface PageRequest {
+  /** Cursor of the page asked for; none for a first page. */
+  cursor?: string;
+}
+
+type PageOutcome = { request: PageRequest; page: IssuanceList } | { request: PageRequest; error: unknown };
+
+class ModeState implements IssuanceListView {
+  public readonly filters = signal<IssuanceListFilters>(NO_FILTERS);
+  public readonly rows = signal<IssuanceSummary[]>([]);
+  public readonly nextCursor = signal<string | null>(null);
+  public readonly phase = signal<IssuanceListPhase>('idle');
+  public readonly error = signal<IssuanceMessage | null>(null);
+  public readonly hasActiveFilters = computed(() => {
+    const { statuses, entry } = this.filters();
+    return statuses.length > 0 || entry !== null;
+  });
+  public readonly requests = new Subject<PageRequest>();
+  /** The request that failed, repeated by "Reintentar". */
+  public failedRequest: PageRequest | null = null;
+}
+
+/**
+ * State of the attestation section: the filters, the loaded pages and the next cursor of each view
+ * (design EUD-303 §2, AD-1, AD-6).
+ *
+ * It lives only in memory, in this service, for as long as the tab is open: nothing is written to the
+ * route, its parameters, the history state or any browser storage (AD-2), so a reload starts again from
+ * the default view. Each new request cancels the one in flight, so only the answer to the latest one is
+ * shown.
+ */
+@Injectable({ providedIn: 'root' })
+export class CredentialListStateService {
+  private readonly query = inject(IssuanceQueryService);
+
+  private readonly sessionExpiredSubject = new Subject<void>();
+
+  /** Emits each time an answer says the session is no longer valid. */
+  public readonly sessionExpired$: Observable<void> = this.sessionExpiredSubject.asObservable();
+
+  private readonly states: Record<IssuanceListMode, ModeState> = {
+    main: this.createState('main'),
+    archived: this.createState('archived'),
+  };
+
+  public view(mode: IssuanceListMode): IssuanceListView {
+    return this.states[mode];
+  }
+
+  /** First page with the current filters: entering the view, "Reintentar" after a first page, after an action. */
+  public reload(mode: IssuanceListMode): void {
+    this.requestFirstPage(this.states[mode]);
+  }
+
+  public setStatuses(mode: IssuanceListMode, statuses: readonly IssuanceLifeCycleStatus[]): void {
+    const state = this.states[mode];
+    state.filters.update(filters => ({ ...filters, statuses: [...statuses] }));
+    this.requestFirstPage(state);
+  }
+
+  public setEntry(mode: IssuanceListMode, entry: string | null): void {
+    const state = this.states[mode];
+    state.filters.update(filters => ({ ...filters, entry: entry || null }));
+    this.requestFirstPage(state);
+  }
+
+  public clearFilters(mode: IssuanceListMode): void {
+    const state = this.states[mode];
+    state.filters.set(NO_FILTERS);
+    this.requestFirstPage(state);
+  }
+
+  /** The page after the last one loaded, added below it. Does nothing on the last page or while loading. */
+  public loadMore(mode: IssuanceListMode): void {
+    const state = this.states[mode];
+    const cursor = state.nextCursor();
+    if (!cursor || state.phase() === 'loading' || state.phase() === 'loadingMore') {
+      return;
+    }
+    state.phase.set('loadingMore');
+    state.error.set(null);
+    state.requests.next({ cursor });
+  }
+
+  /** Repeats the request that failed: the first page, or the next one keeping what is loaded. */
+  public retry(mode: IssuanceListMode): void {
+    const state = this.states[mode];
+    const failed = state.failedRequest;
+    if (failed?.cursor) {
+      state.nextCursor.set(failed.cursor);
+      this.loadMore(mode);
+    } else {
+      this.requestFirstPage(state);
+    }
+  }
+
+  /** What the API is asked for: the main view without a state filter asks for its default states. */
+  private apiFilters(mode: IssuanceListMode, filters: IssuanceListFilters): IssuanceFilters {
+    const statuses = mode === 'archived'
+      ? (['ARCHIVED'] as const)
+      : filters.statuses.length ? filters.statuses : MAIN_VIEW_DEFAULT_STATUSES;
+    return {
+      life_cycle_status: statuses,
+      credential_configuration_id: filters.entry ?? undefined,
+    };
+  }
+
+  private requestFirstPage(state: ModeState): void {
+    state.rows.set([]);
+    state.nextCursor.set(null);
+    state.error.set(null);
+    state.phase.set('loading');
+    state.requests.next({});
+  }
+
+  private createState(mode: IssuanceListMode): ModeState {
+    const state = new ModeState();
+    state.requests
+      .pipe(switchMap(request => this.fetch(mode, state, request)))
+      .subscribe(outcome => this.apply(state, outcome));
+    return state;
+  }
+
+  private fetch(mode: IssuanceListMode, state: ModeState, request: PageRequest): Observable<PageOutcome> {
+    return this.query.list(this.apiFilters(mode, state.filters()), request.cursor).pipe(
+      map(page => ({ request, page })),
+      catchError(error => of({ request, error }))
+    );
+  }
+
+  private apply(state: ModeState, outcome: PageOutcome): void {
+    if ('error' in outcome) {
+      state.failedRequest = outcome.request;
+      const message = toIssuanceMessage('list', outcome.error);
+      state.error.set(message);
+      if (message.sessionExpired) {
+        this.sessionExpiredSubject.next();
+      }
+      if (!outcome.request.cursor) {
+        state.rows.set([]);
+      }
+      // A failed next page keeps what is loaded; "Reintentar" asks for it again with the same cursor.
+      state.nextCursor.set(null);
+      state.phase.set('error');
+      return;
+    }
+    state.failedRequest = null;
+    const rows = outcome.page.issuances ?? [];
+    state.rows.update(current => (outcome.request.cursor ? [...current, ...rows] : rows));
+    state.nextCursor.set(outcome.page.next_cursor ?? null);
+    state.phase.set('ready');
+  }
+}
