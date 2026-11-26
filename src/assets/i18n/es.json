@@ -259,6 +259,52 @@
     }
   },
   "credentialManagement": {
+    "messages": {
+      "list": {
+        "internalError": "No se ha podido cargar el listado. Inténtalo de nuevo en unos minutos."
+      },
+      "search": {
+        "internalError": "No se ha podido hacer la búsqueda. Inténtalo de nuevo en unos minutos.",
+        "unknownIdentifierType": "No hay resultados: ninguna entrada del catálogo permite buscar por este identificador. Puedes filtrar por entrada del catálogo o por estado.",
+        "rateLimited": "Has hecho muchas búsquedas seguidas. Espera un minuto y vuelve a intentarlo.",
+        "invalidRequest": "No se ha podido hacer la búsqueda. Revisa lo que has escrito.",
+        "noMatchIdentifier": "Ninguna atestación coincide con este identificador. Solo aparecen las de las entradas del catálogo que permiten buscar por él.",
+        "noMatchName": "Ninguna atestación coincide con este nombre."
+      },
+      "detail": {
+        "internalError": "No se ha podido cargar el detalle. Inténtalo de nuevo en unos minutos."
+      },
+      "actions": {
+        "withdrawn": "El proceso ha quedado retirado. La oferta ya no se puede usar.",
+        "archived": "El proceso ha quedado archivado. Lo encontrarás en Archivadas.",
+        "alreadyDone": "Este proceso ya estaba retirado o archivado. El detalle se actualiza.",
+        "notAllowed": "Este proceso ya no admite esta acción. El detalle se actualiza.",
+        "forbidden": "No puedes realizar esta acción sobre este proceso.",
+        "retryLater": "No se ha podido completar ahora. Inténtalo de nuevo en unos minutos.",
+        "generic": "No se ha podido completar la acción. No se ha cambiado nada."
+      },
+      "sessionExpired": "Tu sesión ha caducado. Vuelve a iniciar sesión."
+    },
+    "listState": {
+      "none": "Todavía no hay atestaciones emitidas.",
+      "noFilterMatches": "No hay atestaciones con estos filtros.",
+      "clearFilters": "Quitar filtros",
+      "noArchived": "No hay atestaciones archivadas.",
+      "retry": "Reintentar",
+      "loadMore": "Cargar más"
+    },
+    "issuanceSearch": {
+      "by": "Buscar por",
+      "byIdentifier": "Identificador",
+      "byName": "Nombre",
+      "identifierType": "Tipo",
+      "identifier": "Identificador",
+      "name": "Nombre de la persona",
+      "submit": "Buscar",
+      "clear": "Quitar la búsqueda",
+      "missingOne": "Escribe al menos 3 caracteres: falta 1.",
+      "missingMany": "Escribe al menos 3 caracteres: faltan {{count}}."
+    },
     "title": "Credenciales emitidas",
     "button": "Añadir credenciales",
     "status": "Estatus",

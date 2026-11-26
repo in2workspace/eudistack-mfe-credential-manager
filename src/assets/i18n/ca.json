@@ -258,6 +258,52 @@
     }
   },
   "credentialManagement": {
+    "messages": {
+      "list": {
+        "internalError": "No s'ha pogut carregar el llistat. Torna-ho a provar d'aquí a uns minuts."
+      },
+      "search": {
+        "internalError": "No s'ha pogut fer la cerca. Torna-ho a provar d'aquí a uns minuts.",
+        "unknownIdentifierType": "No hi ha resultats: cap entrada del catàleg permet cercar per aquest identificador. Pots filtrar per entrada del catàleg o per estat.",
+        "rateLimited": "Has fet moltes cerques seguides. Espera un minut i torna-ho a provar.",
+        "invalidRequest": "No s'ha pogut fer la cerca. Revisa el que has escrit.",
+        "noMatchIdentifier": "Cap atestació coincideix amb aquest identificador. Només hi apareixen les de les entrades del catàleg que permeten cercar-hi.",
+        "noMatchName": "Cap atestació coincideix amb aquest nom."
+      },
+      "detail": {
+        "internalError": "No s'ha pogut carregar el detall. Torna-ho a provar d'aquí a uns minuts."
+      },
+      "actions": {
+        "withdrawn": "El procés ha quedat retirat. L'oferta ja no es pot fer servir.",
+        "archived": "El procés ha quedat arxivat. El trobaràs a Arxivades.",
+        "alreadyDone": "Aquest procés ja estava retirat o arxivat. El detall s'actualitza.",
+        "notAllowed": "Aquest procés ja no admet aquesta acció. El detall s'actualitza.",
+        "forbidden": "No pots fer aquesta acció sobre aquest procés.",
+        "retryLater": "No s'ha pogut completar ara. Torna-ho a provar d'aquí a uns minuts.",
+        "generic": "No s'ha pogut completar l'acció. No s'ha canviat res."
+      },
+      "sessionExpired": "La teva sessió ha caducat. Torna a iniciar sessió."
+    },
+    "listState": {
+      "none": "Encara no hi ha atestacions emeses.",
+      "noFilterMatches": "No hi ha atestacions amb aquests filtres.",
+      "clearFilters": "Treure filtres",
+      "noArchived": "No hi ha atestacions arxivades.",
+      "retry": "Torna-ho a provar",
+      "loadMore": "Carregar-ne més"
+    },
+    "issuanceSearch": {
+      "by": "Cercar per",
+      "byIdentifier": "Identificador",
+      "byName": "Nom",
+      "identifierType": "Tipus",
+      "identifier": "Identificador",
+      "name": "Nom de la persona",
+      "submit": "Cercar",
+      "clear": "Treure la cerca",
+      "missingOne": "Escriu almenys 3 caràcters: en falta 1.",
+      "missingMany": "Escriu almenys 3 caràcters: en falten {{count}}."
+    },
     "title": "Credencials emeses",
     "button": "Afegir credencials",
     "status": "Estatus",

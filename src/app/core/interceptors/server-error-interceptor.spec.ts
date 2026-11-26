@@ -364,6 +364,46 @@ it('should handle errors silently for IAM endpoint and rethrow error', done => {
     });
   });
 
+  // EUD-376: the attestation section reads the attestation catalogue only for its search identifiers and
+  // degrades without them (design EUD-303 AD-7), so a failed read never opens a dialog.
+  describe('attestation catalogue read', () => {
+    const url = `https://sandbox.dev.eudistack.net/issuer${API_PATH.ATTESTATION_CATALOG}`;
+
+    beforeEach(() => {
+      jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    });
+
+    it.each([
+      ['a fully qualified URL', url],
+      ['a relative URL', `issuer${API_PATH.ATTESTATION_CATALOG}`],
+    ])('rethrows a failed GET without a dialog for %s', (_label, requestUrl) => {
+      const httpErrorResponse = new HttpErrorResponse({ status: 500, statusText: 'Server Error', url: requestUrl });
+      httpHandler.handle.mockReturnValue(throwError(() => httpErrorResponse));
+
+      let seen: HttpErrorResponse | undefined;
+      interceptor.intercept({ url: requestUrl, method: 'GET' } as HttpRequest<any>, httpHandler).subscribe({
+        next: () => fail('expected an error, not a response'),
+        error: (err: HttpErrorResponse) => (seen = err),
+      });
+
+      expect(seen?.status).toBe(500);
+      expect(dialogServiceSpy.openErrorInfoDialog).not.toHaveBeenCalled();
+    });
+
+    it('still shows the dialog for a failed write to the catalogue, which this section never makes', () => {
+      const httpErrorResponse = new HttpErrorResponse({ status: 500, statusText: 'Server Error', url });
+      httpHandler.handle.mockReturnValue(throwError(() => httpErrorResponse));
+      translateServiceSpy.instant.mockReturnValue('error.internal_server');
+
+      interceptor.intercept({ url, method: 'POST' } as HttpRequest<any>, httpHandler).subscribe({
+        next: () => fail('expected an error, not a response'),
+        error: () => undefined,
+      });
+
+      expect(dialogServiceSpy.openErrorInfoDialog).toHaveBeenCalledWith(DialogComponent, 'error.internal_server');
+    });
+  });
+
   // I-03: the issuance submit shows its own business-aware failure dialog
   // (CredentialIssuanceService) -- a generic one on top would hide the reason.
   describe('issuance submit endpoint', () => {

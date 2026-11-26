@@ -259,6 +259,52 @@
     }
   },
   "credentialManagement": {
+    "messages": {
+      "list": {
+        "internalError": "The list could not be loaded. Try again in a few minutes."
+      },
+      "search": {
+        "internalError": "The search could not be done. Try again in a few minutes.",
+        "unknownIdentifierType": "No results: no catalogue entry allows searching by this identifier. You can filter by catalogue entry or by status.",
+        "rateLimited": "You have made many searches in a row. Wait a minute and try again.",
+        "invalidRequest": "The search could not be done. Check what you have typed.",
+        "noMatchIdentifier": "No attestation matches this identifier. Only those of the catalogue entries that allow searching by it are shown.",
+        "noMatchName": "No attestation matches this name."
+      },
+      "detail": {
+        "internalError": "The detail could not be loaded. Try again in a few minutes."
+      },
+      "actions": {
+        "withdrawn": "The process has been withdrawn. The offer can no longer be used.",
+        "archived": "The process has been archived. You will find it in Archived.",
+        "alreadyDone": "This process was already withdrawn or archived. The detail is updated.",
+        "notAllowed": "This process no longer allows this action. The detail is updated.",
+        "forbidden": "You cannot perform this action on this process.",
+        "retryLater": "It could not be completed now. Try again in a few minutes.",
+        "generic": "The action could not be completed. Nothing has been changed."
+      },
+      "sessionExpired": "Your session has expired. Sign in again."
+    },
+    "listState": {
+      "none": "There are no issued attestations yet.",
+      "noFilterMatches": "There are no attestations with these filters.",
+      "clearFilters": "Clear filters",
+      "noArchived": "There are no archived attestations.",
+      "retry": "Retry",
+      "loadMore": "Load more"
+    },
+    "issuanceSearch": {
+      "by": "Search by",
+      "byIdentifier": "Identifier",
+      "byName": "Name",
+      "identifierType": "Type",
+      "identifier": "Identifier",
+      "name": "Name of the person",
+      "submit": "Search",
+      "clear": "Clear the search",
+      "missingOne": "Type at least 3 characters: 1 missing.",
+      "missingMany": "Type at least 3 characters: {{count}} missing."
+    },
     "title": "Issued credentials",
     "button": "Add credentials",
     "status": "Status",

@@ -47,6 +47,13 @@ export class ServeErrorInterceptor implements HttpInterceptor {
           this.logHandledSilentlyError(error);
           return throwError(() => error);
         }
+        // The attestation section reads the attestation catalogue only for its search identifiers: without them
+        // it offers no search by identifier and keeps the rest (design EUD-303 AD-7), so a failure is not an error
+        // for the person.
+        if (this.isAttestationCatalogRead(request)) {
+          this.logHandledSilentlyError(error);
+          return throwError(() => error);
+        }
         // The issuance submit (POST /api/v1/issuances) owns its failure UX: CredentialIssuanceService
         // opens the "could not create" dialog with the business reason when the Issuer gives one
         // (I-03). Answering here too would put a generic "forbidden"/"unknown" text in front of it --
@@ -106,6 +113,12 @@ export class ServeErrorInterceptor implements HttpInterceptor {
   private isCredentialCatalogEndpoint(url: string): boolean {
     const path = /^https?:\/\//.test(url) ? new URL(url).pathname : url;
     return path.endsWith(API_PATH.CREDENTIAL_CATALOG);
+  }
+
+  private isAttestationCatalogRead(request: HttpRequest<unknown>): boolean {
+    if (request.method !== 'GET') return false;
+    const path = /^https?:\/\//.test(request.url) ? new URL(request.url).pathname : request.url;
+    return path.endsWith(API_PATH.ATTESTATION_CATALOG);
   }
 
   private isIssuanceSubmit(request: HttpRequest<unknown>): boolean {
