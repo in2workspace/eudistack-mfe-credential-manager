@@ -450,6 +450,23 @@ it('should handle errors silently for IAM endpoint and rethrow error', done => {
       expect(JSON.stringify(consoleError.mock.calls)).not.toContain('María');
     });
 
+    it('should rethrow a failed search without a dialog, never logging its body', () => {
+      const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+      const searchUrl = `${url}/search`;
+      const httpErrorResponse = new HttpErrorResponse({ status: 429, statusText: 'Too Many Requests', url: searchUrl, error: { type: 'rate_limited' } });
+      httpHandler.handle.mockReturnValue(throwError(() => httpErrorResponse));
+
+      let seen: HttpErrorResponse | undefined;
+      interceptor
+        .intercept({ url: searchUrl, method: 'POST', body: { subject: 'garcia' } } as HttpRequest<any>, httpHandler)
+        .subscribe({ next: () => fail('expected an error, not a response'), error: (err: HttpErrorResponse) => (seen = err) });
+
+      expect(seen?.status).toBe(429);
+      expect(dialogServiceSpy.openErrorInfoDialog).not.toHaveBeenCalled();
+      expect(consoleError).toHaveBeenCalledWith('Handled silently (query API):', 429, 'rate_limited');
+      expect(JSON.stringify(consoleError.mock.calls)).not.toContain('garcia');
+    });
+
     it('should still show the dialog for a failed GET of the detail, until the panel handles it', () => {
       const detailUrl = `${url}/3f2b8c1e-0a52-4d0e-9b7a-0a1b2c3d4e5f`;
       const httpErrorResponse = new HttpErrorResponse({ status: 500, statusText: 'Server Error', url: detailUrl });

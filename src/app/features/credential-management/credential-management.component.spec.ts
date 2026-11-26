@@ -13,7 +13,9 @@ import { CredentialDetailsDrawerComponent, CredentialDetailsDrawerData } from '.
 import { signal } from '@angular/core';
 import { Location } from '@angular/common';
 import { IssuanceQueryService } from 'src/app/core/services/issuance-query.service';
-import { IssuanceFilters, IssuanceList, IssuanceSummary } from 'src/app/core/models/dto/issuance-query.dto';
+import { IssuanceFilters, IssuanceList, IssuanceSearchCriterion, IssuanceSummary } from 'src/app/core/models/dto/issuance-query.dto';
+import { AttestationCatalogService } from 'src/app/core/services/attestation-catalog.service';
+import { CredentialListStateService } from './services/credential-list-state.service';
 import { CredentialIssuerMetadataService } from 'src/app/core/services/credential-issuer-metadata.service';
 import { CredentialConfigurationDto } from 'src/app/core/models/dto/credential-issuer-metadata.dto';
 
@@ -46,7 +48,8 @@ describe('CredentialManagementComponent', () => {
   let fixture: ComponentFixture<CredentialManagementComponent>;
   let authService: jest.Mocked<any>;
   let router: Router;
-  let calls: { filters: IssuanceFilters; cursor?: string; response: Subject<IssuanceList> }[];
+  let calls: { kind: 'list' | 'search'; criterion?: IssuanceSearchCriterion; filters: IssuanceFilters; cursor?: string; response: Subject<IssuanceList> }[];
+  let catalogNames: Subject<string[]>;
   let configurations: ReturnType<typeof signal<Record<string, CredentialConfigurationDto> | null>>;
   let metadataService: { getAllConfigurations: () => unknown; getDisplayName: jest.Mock; loadMetadata: jest.Mock };
 
@@ -67,6 +70,7 @@ describe('CredentialManagementComponent', () => {
 
   beforeEach(async () => {
     calls = [];
+    catalogNames = new Subject<string[]>();
     queryParamMap$ = new BehaviorSubject(convertToParamMap({}));
     authService = {
       roleType: signal(RoleType.TENANT_ADMIN),
@@ -95,12 +99,18 @@ describe('CredentialManagementComponent', () => {
         TranslateService,
         { provide: AuthService, useValue: authService },
         { provide: CredentialIssuerMetadataService, useValue: metadataService },
+        { provide: AttestationCatalogService, useValue: { searchIdentifierNames: jest.fn(() => catalogNames) } },
         {
           provide: IssuanceQueryService,
           useValue: {
             list: (filters: IssuanceFilters, cursor?: string) => {
               const response = new Subject<IssuanceList>();
-              calls.push({ filters, cursor, response });
+              calls.push({ kind: 'list', filters, cursor, response });
+              return response;
+            },
+            search: (criterion: IssuanceSearchCriterion, filters: IssuanceFilters, cursor?: string) => {
+              const response = new Subject<IssuanceList>();
+              calls.push({ kind: 'search', criterion, filters, cursor, response });
               return response;
             },
           },
@@ -729,6 +739,191 @@ describe('CredentialManagementComponent', () => {
       fixture.detectChanges();
 
       expect(() => scrollPage()).not.toThrow();
+    });
+  });
+
+  describe('search (AC-05, AC-06, AC-07)', () => {
+    const IDENTIFIER = '28/12345';
+    const NAME = 'garcia';
+
+    const typeAndSearch = (by: 'identifier' | 'name', text: string): void => {
+      if (by === 'name') {
+        (el('#search-by-name button') as HTMLButtonElement).click();
+        fixture.detectChanges();
+      }
+      const input = el('#search-input') as HTMLInputElement;
+      input.value = text;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      (el('#search-submit') as HTMLButtonElement).click();
+      fixture.detectChanges();
+    };
+
+    beforeEach(() => {
+      catalogNames.next(['colegiado']);
+      catalogNames.complete();
+      answer({ issuances: [summary({ id: 'a' }), summary({ id: 'b' })], next_cursor: null });
+    });
+
+    it('reads the search identifiers of the catalogue once, on entering the section', () => {
+      expect(TestBed.inject(AttestationCatalogService).searchIdentifierNames).toHaveBeenCalledTimes(1);
+      expect(component.identifierTypes()).toEqual(['colegiado']);
+    });
+
+    it('searches by business identifier in the body of the search, with the filters applied', () => {
+      component.onStatusFilterChange(['VALID']);
+      answer({ issuances: [summary()], next_cursor: null });
+
+      typeAndSearch('identifier', IDENTIFIER);
+
+      const call = calls[calls.length - 1];
+      expect(call.kind).toBe('search');
+      expect(call.criterion).toEqual({ identifier_type: 'colegiado', identifier: IDENTIFIER });
+      expect(call.filters.life_cycle_status).toEqual(['VALID']);
+    });
+
+    it('searches by name', () => {
+      typeAndSearch('name', NAME);
+
+      expect(calls[calls.length - 1].criterion).toEqual({ subject: NAME });
+    });
+
+    it('shows the results without ever painting the searched value', () => {
+      typeAndSearch('identifier', IDENTIFIER);
+      answer({ issuances: [summary()], next_cursor: null });
+
+      expect(component.rows()).toHaveLength(1);
+      expect(fixture.nativeElement.textContent).not.toContain(IDENTIFIER);
+    });
+
+    it.each([
+      ['identifier', IDENTIFIER, 'credentialManagement.messages.search.noMatchIdentifier'],
+      ['name', NAME, 'credentialManagement.messages.search.noMatchName'],
+    ] as const)('says that nothing matches the %s, as an empty state and not as an error', (by, text, key) => {
+      typeAndSearch(by, text);
+      answer({ issuances: [], next_cursor: null });
+
+      const empty = el('#empty-state-search')!;
+      expect(empty.textContent).toContain(key);
+      expect(empty.getAttribute('role')).toBe('status');
+      expect(el('#list-error')).toBeNull();
+      expect(el('#empty-state-no-credentials')).toBeNull();
+      expect(el('#empty-state-no-matches')).toBeNull();
+      expect(fixture.nativeElement.textContent).not.toContain(text);
+    });
+
+    it('says that no catalogue entry allows searching by that identifier, as an empty state (AC-13)', () => {
+      typeAndSearch('identifier', IDENTIFIER);
+      fail(400, 'unknown_identifier_type');
+
+      expect(el('#empty-state-search')!.textContent).toContain('credentialManagement.messages.search.unknownIdentifierType');
+      expect(el('#list-error')).toBeNull();
+    });
+
+    it('keeps what was typed and offers no retry when the search limit is reached (AC-14)', () => {
+      typeAndSearch('name', NAME);
+      fail(429, 'rate_limited');
+
+      expect(el('#list-error')!.textContent).toContain('credentialManagement.messages.search.rateLimited');
+      expect(el('#list-retry')).toBeNull();
+      expect((el('#search-input') as HTMLInputElement).value).toBe(NAME);
+    });
+
+    it('keeps what was typed when the API rejects the search (ES-04)', () => {
+      typeAndSearch('name', NAME);
+      fail(400, 'invalid_request');
+
+      expect(el('#list-error')!.textContent).toContain('credentialManagement.messages.search.invalidRequest');
+      expect((el('#search-input') as HTMLInputElement).value).toBe(NAME);
+    });
+
+    it('offers "Reintentar" for a failure of the server, which repeats the search (AC-14)', () => {
+      typeAndSearch('name', NAME);
+      fail(500, 'internal_error');
+
+      expect(el('#list-error')!.textContent).toContain('credentialManagement.messages.search.internalError');
+      (el('#list-retry') as HTMLButtonElement).click();
+
+      expect(calls[calls.length - 1].kind).toBe('search');
+      expect(calls[calls.length - 1].criterion).toEqual({ subject: NAME });
+    });
+
+    it('repeats the search, never a listing, for "Cargar más" (EC-06)', () => {
+      typeAndSearch('name', NAME);
+      answer({ issuances: [summary({ id: 'a' })], next_cursor: 'c2' });
+
+      (el('#load-more-btn') as HTMLButtonElement).click();
+
+      const call = calls[calls.length - 1];
+      expect(call.kind).toBe('search');
+      expect(call.cursor).toBe('c2');
+    });
+
+    it('goes back to the listing with the filters when the search is taken off (EC-07)', () => {
+      component.onEntryFilterChange('doctor.sd.1');
+      answer({ issuances: [summary()], next_cursor: null });
+      typeAndSearch('name', NAME);
+      answer({ issuances: [], next_cursor: null });
+
+      (el('#search-clear') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      const call = calls[calls.length - 1];
+      expect(call.kind).toBe('list');
+      expect(call.filters.credential_configuration_id).toBe('doctor.sd.1');
+      expect(component.search()).toBeNull();
+    });
+
+    it('leaves no trace of what was searched in the URL, the history or the browser storage (AC-07)', () => {
+      const location = TestBed.inject(Location);
+      sessionStorage.clear();
+      localStorage.clear();
+      const openDatabase = jest.fn();
+      const indexedDbBefore = (globalThis as { indexedDB?: unknown }).indexedDB;
+      (globalThis as { indexedDB?: unknown }).indexedDB = { open: openDatabase };
+      jest.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({ afterClosed: () => new Subject(), close: jest.fn() } as never);
+
+      try {
+        typeAndSearch('identifier', IDENTIFIER);
+        answer({ issuances: [summary()], next_cursor: null });
+        typeAndSearch('name', NAME);
+        answer({ issuances: [summary()], next_cursor: null });
+        component.openCredentialDetails(summary());
+        queryParamMap$.next(convertToParamMap({ id: ID }));
+
+        const traces = [
+          location.path(true),
+          window.location.href,
+          JSON.stringify(history.state ?? null),
+          JSON.stringify((router.navigate as jest.Mock).mock.calls.map(([commands, extras]) =>
+            [commands, extras?.queryParams, extras?.state])),
+          JSON.stringify({ ...sessionStorage }),
+          JSON.stringify({ ...localStorage }),
+        ].join(' ');
+        expect(traces).not.toContain(IDENTIFIER);
+        expect(traces).not.toContain(encodeURIComponent(IDENTIFIER));
+        expect(traces).not.toContain(NAME);
+        expect(openDatabase).not.toHaveBeenCalled();
+        // The only mark on the URL is the technical id of the open process.
+        expect((router.navigate as jest.Mock).mock.calls).toEqual([
+          [[], expect.objectContaining({ queryParams: { id: ID } })],
+        ]);
+      } finally {
+        (globalThis as { indexedDB?: unknown }).indexedDB = indexedDbBefore;
+      }
+    });
+
+    it('starts again from the default view when the page is reloaded: the search lives only in memory', () => {
+      typeAndSearch('name', NAME);
+      expect(component.search()).toEqual({ subject: NAME });
+
+      // A reload builds a new application: nothing of the previous one is read back.
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({ providers: [{ provide: IssuanceQueryService, useValue: { list: () => new Subject() } }] });
+      const reloaded = TestBed.inject(CredentialListStateService).view('main');
+
+      expect(reloaded.search()).toBeNull();
+      expect(reloaded.filters()).toEqual({ statuses: [], entry: null });
     });
   });
 

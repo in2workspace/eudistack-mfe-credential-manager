@@ -5,6 +5,7 @@ import {
   IssuanceFilters,
   IssuanceLifeCycleStatus,
   IssuanceList,
+  IssuanceSearchCriterion,
   IssuanceSummary,
 } from 'src/app/core/models/dto/issuance-query.dto';
 import { IssuanceQueryService } from 'src/app/core/services/issuance-query.service';
@@ -40,11 +41,17 @@ export interface IssuanceListView {
   readonly phase: Signal<IssuanceListPhase>;
   readonly error: Signal<IssuanceMessage | null>;
   readonly hasActiveFilters: Signal<boolean>;
+  /** The search in progress, if any: by a search identifier or by name. */
+  readonly search: Signal<IssuanceSearchCriterion | null>;
+  /** A search the API answered with no results that is not an empty page (`unknown_identifier_type`). */
+  readonly noResultsKey: Signal<string | null>;
 }
 
 interface PageRequest {
   /** Cursor of the page asked for; none for a first page. */
   cursor?: string;
+  /** The search the request belongs to; none for the listing. */
+  criterion: IssuanceSearchCriterion | null;
 }
 
 type PageOutcome = { request: PageRequest; page: IssuanceList } | { request: PageRequest; error: unknown };
@@ -59,13 +66,15 @@ class ModeState implements IssuanceListView {
     const { statuses, entry } = this.filters();
     return statuses.length > 0 || entry !== null;
   });
+  public readonly search = signal<IssuanceSearchCriterion | null>(null);
+  public readonly noResultsKey = signal<string | null>(null);
   public readonly requests = new Subject<PageRequest>();
   /** The request that failed, repeated by "Reintentar". */
   public failedRequest: PageRequest | null = null;
 }
 
 /**
- * State of the attestation section: the filters, the loaded pages and the next cursor of each view
+ * State of the attestation section: the filters, the search, the loaded pages and the next cursor of each view
  * (design EUD-303 §2, AD-1, AD-6).
  *
  * It lives only in memory, in this service, for as long as the tab is open: nothing is written to the
@@ -108,6 +117,23 @@ export class CredentialListStateService {
     this.requestFirstPage(state);
   }
 
+  /**
+   * Searches by a search identifier or by name, with the filters of the view. The searched value stays in
+   * this service only and travels in the body of the request (SEC-26).
+   */
+  public search(mode: IssuanceListMode, criterion: IssuanceSearchCriterion): void {
+    const state = this.states[mode];
+    state.search.set(criterion);
+    this.requestFirstPage(state);
+  }
+
+  /** Back to the listing with the same filters. */
+  public clearSearch(mode: IssuanceListMode): void {
+    const state = this.states[mode];
+    state.search.set(null);
+    this.requestFirstPage(state);
+  }
+
   public clearFilters(mode: IssuanceListMode): void {
     const state = this.states[mode];
     state.filters.set(NO_FILTERS);
@@ -123,7 +149,7 @@ export class CredentialListStateService {
     }
     state.phase.set('loadingMore');
     state.error.set(null);
-    state.requests.next({ cursor });
+    state.requests.next({ cursor, criterion: state.search() });
   }
 
   /** Repeats the request that failed: the first page, or the next one keeping what is loaded. */
@@ -153,8 +179,9 @@ export class CredentialListStateService {
     state.rows.set([]);
     state.nextCursor.set(null);
     state.error.set(null);
+    state.noResultsKey.set(null);
     state.phase.set('loading');
-    state.requests.next({});
+    state.requests.next({ criterion: state.search() });
   }
 
   private createState(mode: IssuanceListMode): ModeState {
@@ -166,7 +193,11 @@ export class CredentialListStateService {
   }
 
   private fetch(mode: IssuanceListMode, state: ModeState, request: PageRequest): Observable<PageOutcome> {
-    return this.query.list(this.apiFilters(mode, state.filters()), request.cursor).pipe(
+    const filters = this.apiFilters(mode, state.filters());
+    const page$ = request.criterion
+      ? this.query.search(request.criterion, filters, request.cursor)
+      : this.query.list(filters, request.cursor);
+    return page$.pipe(
       map(page => ({ request, page })),
       catchError(error => of({ request, error }))
     );
@@ -174,8 +205,17 @@ export class CredentialListStateService {
 
   private apply(state: ModeState, outcome: PageOutcome): void {
     if ('error' in outcome) {
+      const message = toIssuanceMessage(outcome.request.criterion ? 'search' : 'list', outcome.error);
+      if (message.noResults) {
+        // No catalogue entry allows searching by that identifier: an empty result, not an error (FR-13).
+        state.failedRequest = null;
+        state.rows.set([]);
+        state.nextCursor.set(null);
+        state.noResultsKey.set(message.key);
+        state.phase.set('ready');
+        return;
+      }
       state.failedRequest = outcome.request;
-      const message = toIssuanceMessage('list', outcome.error);
       state.error.set(message);
       if (message.sessionExpired) {
         this.sessionExpiredSubject.next();

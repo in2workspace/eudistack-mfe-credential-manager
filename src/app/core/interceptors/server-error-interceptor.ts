@@ -54,9 +54,10 @@ export class ServeErrorInterceptor implements HttpInterceptor {
           this.logHandledSilentlyError(error);
           return throwError(() => error);
         }
-        // The attestation list (GET /api/v1/issuances) shows the message of every answer of the query API above
-        // the table, with its retry (design EUD-303 AD-4); a dialog on top would hide it.
-        if (this.isIssuanceListRead(request)) {
+        // The attestation list (GET /api/v1/issuances) and its search (POST /api/v1/issuances/search) show the
+        // message of every answer of the query API above the table (design EUD-303 AD-4); a dialog on top would
+        // hide it. The search body carries personal data, so it never reaches the console.
+        if (this.isIssuanceListRead(request) || this.isIssuanceSearch(request)) {
           this.logIssuanceQueryError(error);
           return throwError(() => error);
         }
@@ -131,6 +132,12 @@ export class ServeErrorInterceptor implements HttpInterceptor {
     if (request.method !== 'GET') return false;
     const path = /^https?:\/\//.test(request.url) ? new URL(request.url).pathname : request.url;
     return path.endsWith(API_PATH.PROCEDURES);
+  }
+
+  private isIssuanceSearch(request: HttpRequest<unknown>): boolean {
+    if (request.method !== 'POST') return false;
+    const path = /^https?:\/\//.test(request.url) ? new URL(request.url).pathname : request.url;
+    return path.endsWith(API_PATH.ISSUANCE_SEARCH);
   }
 
   private isIssuanceSubmit(request: HttpRequest<unknown>): boolean {

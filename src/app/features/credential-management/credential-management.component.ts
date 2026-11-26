@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, OnInit, inject, DestroyRef, ElementRef, NgZone, computed } from '@angular/core';
+import { AfterViewInit, Component, OnInit, inject, DestroyRef, ElementRef, NgZone, computed, signal } from '@angular/core';
 import { MatTable, MatColumnDef, MatHeaderCellDef, MatHeaderCell, MatCellDef, MatCell, MatHeaderRowDef, MatHeaderRow, MatRowDef, MatRow } from '@angular/material/table';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Location } from '@angular/common';
@@ -24,8 +24,10 @@ import { RoleType } from 'src/app/core/models/enums/auth-rol-type.enum';
 import { LocalizedDatePipe } from 'src/app/shared/pipes/localized-date.pipe';
 import { SkeletonLoaderComponent } from 'src/app/shared/components/skeleton-loader/skeleton-loader.component';
 import { FilterDropdownComponent } from 'src/app/shared/components/filter-dropdown/filter-dropdown.component';
-import { IssuanceLifeCycleStatus, IssuanceSummary } from 'src/app/core/models/dto/issuance-query.dto';
+import { IssuanceLifeCycleStatus, IssuanceSearchCriterion, IssuanceSummary } from 'src/app/core/models/dto/issuance-query.dto';
 import { CredentialIssuerMetadataService } from 'src/app/core/services/credential-issuer-metadata.service';
+import { AttestationCatalogService } from 'src/app/core/services/attestation-catalog.service';
+import { IssuanceSearchComponent } from './components/issuance-search/issuance-search.component';
 import {
   CredentialListStateService,
   IssuanceListMode,
@@ -33,6 +35,12 @@ import {
 } from './services/credential-list-state.service';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Answers to a search that a second identical request would only repeat: the person changes the search. */
+const NOT_RETRYABLE_KEYS = new Set([
+  'credentialManagement.messages.search.rateLimited',
+  'credentialManagement.messages.search.invalidRequest',
+]);
 
 /** Time the "session expired" message stays on screen before the sign-in starts. */
 export const SESSION_EXPIRED_REDIRECT_MS = 3000;
@@ -72,6 +80,7 @@ interface DrawerHistoryState {
         TranslatePipe,
         SkeletonLoaderComponent,
         FilterDropdownComponent,
+        IssuanceSearchComponent,
         RouterLink,
     ],
 })
@@ -81,6 +90,7 @@ export class CredentialManagementComponent implements OnInit, AfterViewInit {
   private readonly authService = inject(AuthService);
   private readonly listState = inject(CredentialListStateService);
   private readonly metadataService = inject(CredentialIssuerMetadataService);
+  private readonly attestationCatalog = inject(AttestationCatalogService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
   private readonly location = inject(Location);
@@ -100,20 +110,35 @@ export class CredentialManagementComponent implements OnInit, AfterViewInit {
   public readonly rows = this.view.rows;
   public readonly filters = this.view.filters;
   public readonly error = this.view.error;
+  public readonly search = this.view.search;
+  /** Search identifiers the catalogue entries of the tenant declare; empty until read, or when it cannot be (AD-7). */
+  public readonly identifierTypes = signal<string[]>([]);
 
   public readonly isLoading = computed(() => ['idle', 'loading'].includes(this.view.phase()));
   public readonly isLoadingMore = computed(() => this.view.phase() === 'loadingMore');
   public readonly canLoadMore = computed(() => !!this.view.nextCursor() && this.view.phase() === 'ready');
   public readonly hasActiveFilters = this.view.hasActiveFilters;
 
-  /** Nothing in the scope at all: no filter applied and the first page came back empty (FR-12). */
-  public readonly isEmptyOrigin = computed(() =>
-    this.view.phase() === 'ready' && this.rows().length === 0 && !this.hasActiveFilters()
-  );
+  private readonly isEmptyPage = computed(() => this.view.phase() === 'ready' && this.rows().length === 0);
+  /** Nothing in the scope at all: no filter, no search and the first page came back empty (FR-12). */
+  public readonly isEmptyOrigin = computed(() => this.isEmptyPage() && !this.hasActiveFilters() && !this.search());
   /** The filters leave nothing: shown as an empty state with "Quitar filtros", never as an error (FR-12). */
-  public readonly isEmptyFiltered = computed(() =>
-    this.view.phase() === 'ready' && this.rows().length === 0 && this.hasActiveFilters()
-  );
+  public readonly isEmptyFiltered = computed(() => this.isEmptyPage() && this.hasActiveFilters() && !this.search());
+  /**
+   * A search with no results, said with the message of PRD §5 that fits and never as an error (FR-12, FR-13,
+   * FR-14). The searched value is never part of it.
+   */
+  public readonly emptySearchKey = computed<string | null>(() => {
+    const search = this.search();
+    if (!this.isEmptyPage() || !search) return null;
+    return this.view.noResultsKey()
+      ?? ('subject' in search ? 'credentialManagement.messages.search.noMatchName' : 'credentialManagement.messages.search.noMatchIdentifier');
+  });
+  /** "Reintentar" only where repeating the same request can help: not for a rejected search or an expired session. */
+  public readonly canRetry = computed(() => {
+    const error = this.error();
+    return !!error && !error.sessionExpired && !NOT_RETRYABLE_KEYS.has(error.key);
+  });
 
   public readonly canWrite = computed(() => this.authService.roleType() !== RoleType.SYSADMIN_READONLY);
   /** The scope spans several organizations (FR-02): `/api/v1/me` does not say it, so TENANT_ADMIN of a multi_org tenant. */
@@ -156,6 +181,7 @@ export class CredentialManagementComponent implements OnInit, AfterViewInit {
   public ngOnInit() {
     this.signInAgainWhenTheSessionExpires();
     this.loadMetadata();
+    this.loadSearchIdentifiers();
     this.listState.reload(this.mode);
     this.syncDrawerWithUrl();
     this.refreshOnCredentialAction();
@@ -196,6 +222,14 @@ export class CredentialManagementComponent implements OnInit, AfterViewInit {
     this.listState.setEntry(this.mode, entry);
   }
 
+  public onSearch(criterion: IssuanceSearchCriterion): void {
+    this.listState.search(this.mode, criterion);
+  }
+
+  public onSearchCleared(): void {
+    this.listState.clearSearch(this.mode);
+  }
+
   public clearFilters(): void {
     this.listState.clearFilters(this.mode);
   }
@@ -233,6 +267,12 @@ export class CredentialManagementComponent implements OnInit, AfterViewInit {
         takeUntilDestroyed(this.destroyRef)
       )
       .subscribe(() => this.authService.login());
+  }
+
+  private loadSearchIdentifiers(): void {
+    this.attestationCatalog.searchIdentifierNames()
+      .pipe(take(1), takeUntilDestroyed(this.destroyRef))
+      .subscribe(names => this.identifierTypes.set(names));
   }
 
   private loadMetadata(): void {

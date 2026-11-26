@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
-import { IssuanceFilters, IssuanceList, IssuanceSummary } from 'src/app/core/models/dto/issuance-query.dto';
+import { IssuanceFilters, IssuanceList, IssuanceSearchCriterion, IssuanceSummary } from 'src/app/core/models/dto/issuance-query.dto';
 import { IssuanceQueryService } from 'src/app/core/services/issuance-query.service';
 import { CredentialListStateService, MAIN_VIEW_DEFAULT_STATUSES, MAIN_VIEW_FILTERABLE_STATUSES } from './credential-list-state.service';
 
@@ -21,7 +21,7 @@ const page = (ids: string[], nextCursor: string | null = null): IssuanceList => 
 
 describe('CredentialListStateService', () => {
   let service: CredentialListStateService;
-  let calls: { filters: IssuanceFilters; cursor?: string; response: Subject<IssuanceList> }[];
+  let calls: { kind: 'list' | 'search'; criterion?: IssuanceSearchCriterion; filters: IssuanceFilters; cursor?: string; response: Subject<IssuanceList> }[];
 
   const answer = (index: number, list: IssuanceList): void => {
     calls[index].response.next(list);
@@ -40,7 +40,12 @@ describe('CredentialListStateService', () => {
           useValue: {
             list: (filters: IssuanceFilters, cursor?: string) => {
               const response = new Subject<IssuanceList>();
-              calls.push({ filters, cursor, response });
+              calls.push({ kind: 'list', filters, cursor, response });
+              return response;
+            },
+            search: (criterion: IssuanceSearchCriterion, filters: IssuanceFilters, cursor?: string) => {
+              const response = new Subject<IssuanceList>();
+              calls.push({ kind: 'search', criterion, filters, cursor, response });
               return response;
             },
           },
@@ -244,6 +249,108 @@ describe('CredentialListStateService', () => {
       fail(0, 500, 'internal_error');
 
       expect(expired).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('search', () => {
+    const byIdentifier: IssuanceSearchCriterion = { identifier_type: 'colegiado', identifier: '28/12345' };
+    const byName: IssuanceSearchCriterion = { subject: 'garcia' };
+
+    it('asks the search of the API, not the listing, with the filters of the view, and keeps the search in memory', () => {
+      service.setStatuses('main', ['VALID']);
+
+      service.search('main', byIdentifier);
+
+      const call = calls[1];
+      expect(call.kind).toBe('search');
+      expect(call.criterion).toEqual(byIdentifier);
+      expect(call.filters.life_cycle_status).toEqual(['VALID']);
+      expect(call.cursor).toBeUndefined();
+      expect(service.view('main').search()).toEqual(byIdentifier);
+    });
+
+    it('asks the default states of the main view when no state is chosen', () => {
+      service.search('main', byName);
+
+      expect(calls[0].filters.life_cycle_status).toEqual(MAIN_VIEW_DEFAULT_STATUSES);
+    });
+
+    it('repeats the same search with the cursor for "Cargar más"', () => {
+      service.search('main', byName);
+      answer(0, page(['a'], 'c2'));
+
+      service.loadMore('main');
+
+      expect(calls[1].kind).toBe('search');
+      expect(calls[1].criterion).toEqual(byName);
+      expect(calls[1].cursor).toBe('c2');
+    });
+
+    it('searches again with the new filters when a filter changes', () => {
+      service.search('main', byName);
+
+      service.setEntry('main', 'doctor.sd.1');
+
+      expect(calls[1].kind).toBe('search');
+      expect(calls[1].criterion).toEqual(byName);
+      expect(calls[1].filters.credential_configuration_id).toBe('doctor.sd.1');
+    });
+
+    it('goes back to the listing with the same filters when the search is cleared', () => {
+      service.setStatuses('main', ['VALID']);
+      service.search('main', byName);
+
+      service.clearSearch('main');
+
+      expect(calls[2].kind).toBe('list');
+      expect(calls[2].filters.life_cycle_status).toEqual(['VALID']);
+      expect(service.view('main').search()).toBeNull();
+    });
+
+    it('keeps the search of each view apart', () => {
+      service.search('main', byName);
+
+      expect(service.view('archived').search()).toBeNull();
+    });
+
+    it('takes unknown_identifier_type as no results, not as an error', () => {
+      service.search('main', byIdentifier);
+      fail(0, 400, 'unknown_identifier_type');
+
+      const view = service.view('main');
+      expect(view.phase()).toBe('ready');
+      expect(view.error()).toBeNull();
+      expect(view.rows()).toEqual([]);
+      expect(view.noResultsKey()).toBe('credentialManagement.messages.search.unknownIdentifierType');
+    });
+
+    it('forgets that answer with the next request', () => {
+      service.search('main', byIdentifier);
+      fail(0, 400, 'unknown_identifier_type');
+
+      service.search('main', byName);
+
+      expect(service.view('main').noResultsKey()).toBeNull();
+    });
+
+    it.each([
+      ['rate_limited', 429, 'credentialManagement.messages.search.rateLimited'],
+      ['invalid_request', 400, 'credentialManagement.messages.search.invalidRequest'],
+      ['internal_error', 500, 'credentialManagement.messages.search.internalError'],
+    ])('translates %s as an error of the search, keeping the search', (type, status, key) => {
+      service.search('main', byName);
+      fail(0, status, type);
+
+      expect(service.view('main').error()?.key).toBe(key);
+      expect(service.view('main').search()).toEqual(byName);
+    });
+
+    it('cancels a listing in flight when a search starts', () => {
+      service.reload('main');
+
+      service.search('main', byName);
+
+      expect(calls[0].response.observed).toBe(false);
     });
   });
 });
