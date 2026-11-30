@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - **EUD-341 — Tenant favicons in PNG or ICO**: `index.html` declares the bundled favicon as `image/svg+xml`; when the tenant's favicon replaces it, the `type` attribute is now removed, so the browser takes the format from the file itself instead of an SVG type on a PNG or ICO.
+- **Grid tooltips open right below their text**: the Organization ID and Type tooltips are anchored to the text instead of the whole cell, as Subject and Status already were, so they no longer open centered on the cell and below the row.
 
 ### Removed
 - **EUD-341**: `assets/theme.json`, the deprecated `theme-loader.ts`, and the logos and favicons of other tenants bundled in `assets/logos` and `assets/icons`.
