@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.13.0] - 2026-11-30
+
 ### Added
 - **EUD-376 — Paged attestation list**: the list asks the query API one page of 50 at a time (`GET /api/v1/issuances` with `limit` and `cursor`) and "Cargar más" adds the next one below while the API gives a `next_cursor`. Each new request cancels the one in flight. The main view asks by default for every state but Withdrawn and Archived.
 - **EUD-376 — Filters resolved by the API**: state (several, Archived not offered; Withdrawn shows the withdrawn processes) and catalogue entry (one, by the name of the issuer metadata), applied as soon as they change. The filters, the search and the loaded pages live only in memory: nothing goes to the URL, the history or the browser storage, so a reload starts from the default view.
