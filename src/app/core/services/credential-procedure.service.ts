@@ -2,18 +2,14 @@ import { DialogComponent } from 'src/app/shared/components/dialog/dialog-compone
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { Observable, throwError } from 'rxjs';
-import { catchError, map } from 'rxjs/operators';
+import { catchError } from 'rxjs/operators';
 import { environment } from 'src/environments/environment';
-import { CredentialProceduresResponse } from '../models/dto/credential-procedures-response.dto';
 import { CredentialOfferResponse } from '../models/dto/credential-offer-response.dto';
-import { CredentialProcedureDetails, LEARCredential } from '../models/entity/lear-credential';
 import { DialogWrapperService } from "../../shared/components/dialog/dialog-wrapper/dialog-wrapper.service";
 import { TranslateService } from "@ngx-translate/core";
 import { Router } from "@angular/router";
 import { IssuanceLEARCredentialRequestDto, IssuanceResponseDto } from '../models/dto/lear-credential-issuance-request.dto';
-import { LEARCredentialDataNormalizer } from 'src/app/features/credential-details/utils/lear-credential-data-normalizer';
 import { API_PATH } from '../constants/api-paths.constants';
-import { CredentialProcedureDetailsResponse } from '../models/dto/credential-procedure-details-response';
 import { TenantService } from './tenant.service';
 
 @Injectable({
@@ -23,7 +19,6 @@ export class CredentialProcedureService {
 
   private readonly http = inject(HttpClient);
   private readonly tenantService = inject(TenantService);
-  private readonly normalizer = new LEARCredentialDataNormalizer();
   private readonly dialog = inject(DialogWrapperService);
   private readonly translate = inject(TranslateService);
   private readonly router = inject(Router);
@@ -31,40 +26,6 @@ export class CredentialProcedureService {
   private get organizationProcedures() { return `${this.tenantService.serverUrl}${API_PATH.PROCEDURES}`; }
   private get saveCredential() { return `${this.tenantService.serverUrl}${API_PATH.SAVE_CREDENTIAL}`; }
   private get credentialOfferUrl() { return `${this.tenantService.serverUrl}${API_PATH.CREDENTIAL_OFFER}`; }
-
-  public fetchCredentialProcedures(): Observable<CredentialProceduresResponse> {
-    return this.http.get<CredentialProceduresResponse>(this.organizationProcedures).pipe(
-      catchError(this.handleError)
-    );
-  }
-
-  // get credential and normalize it
-  public fetchCredentialProcedureById(procedureId: string): Observable<CredentialProcedureDetails> {
-    return this.http.get<CredentialProcedureDetailsResponse>(
-      `${this.organizationProcedures}/${encodeURIComponent(procedureId)}`
-    )
-    .pipe(
-      map(response => {
-        const { credential } = response;
-        // The unified API returns the credential directly (not wrapped in a JWT payload).
-        // If 'vc' exists it's a legacy JWT payload; otherwise credential IS the VC.
-        const credentialData = 'vc' in credential
-          ? credential.vc
-          : credential as unknown as LEARCredential;
-
-        const normalizedCredential = this.normalizer.normalizeLearCredential(credentialData);
-
-        return {
-          ...response,
-          credential: {
-            vc: normalizedCredential
-          },
-          rawVc: credentialData,
-        } as CredentialProcedureDetails;
-      }),
-      catchError(this.handleError)
-    );
-  }
 
   public createProcedure(procedureRequest: IssuanceLEARCredentialRequestDto): Observable<IssuanceResponseDto> {
     const headers = new HttpHeaders({
@@ -80,16 +41,14 @@ export class CredentialProcedureService {
     return this.http.post<void>(`${this.organizationProcedures}/${encodeURIComponent(issuanceId)}/revocation`, { reason });
   }
 
+  // The errors of withdraw and archive reach the caller untouched: the detail panel translates the problem `type`
+  // into its message (design EUD-303 AD-4).
   public withdrawCredential(procedureId: string): Observable<void> {
-    return this.http.patch<void>(`${this.organizationProcedures}/${encodeURIComponent(procedureId)}`, { status: 'WITHDRAWN' }).pipe(
-      catchError(this.handleError)
-    );
+    return this.http.patch<void>(`${this.organizationProcedures}/${encodeURIComponent(procedureId)}`, { status: 'WITHDRAWN' });
   }
 
   public archiveCredential(procedureId: string): Observable<void> {
-    return this.http.patch<void>(`${this.organizationProcedures}/${encodeURIComponent(procedureId)}`, { status: 'ARCHIVED' }).pipe(
-      catchError(this.handleError)
-    );
+    return this.http.patch<void>(`${this.organizationProcedures}/${encodeURIComponent(procedureId)}`, { status: 'ARCHIVED' });
   }
 
   public getCredentialOfferByTransactionCode(transactionCode: string): Observable<CredentialOfferResponse> {

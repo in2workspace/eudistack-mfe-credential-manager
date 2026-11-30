@@ -1,7 +1,8 @@
 import { DialogComponent } from './../../../shared/components/dialog/dialog-component/dialog.component';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { of, Observable, Subject } from 'rxjs';
+import { of, Observable, Subject, throwError } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
 import { MatDialog } from '@angular/material/dialog';
 import { TranslateService } from '@ngx-translate/core';
 import { CredentialActionsService } from './credential-actions.service';
@@ -27,6 +28,7 @@ describe('CredentialActionsService', () => {
     mockCredentialProcedure = {
       revokeCredential: jest.fn().mockReturnValue(of(void 0)),
       archiveCredential: jest.fn().mockReturnValue(of(void 0)),
+      withdrawCredential: jest.fn().mockReturnValue(of(void 0)),
     };
 
     const afterClosedSpy = jest.fn().mockReturnValue(of(true));
@@ -175,136 +177,163 @@ describe('CredentialActionsService', () => {
   });
 
   describe.each([
-    ['withdraw', (id: string) => service.openWithdrawCredentialDialog(id)],
-    ['archive', (id: string) => service.openArchiveCredentialDialog(id)],
-  ])('%s confirmation dialog', (action, openDialog) => {
-    it('names its confirm button after the action and uses the action confirmation look', () => {
-      openDialog('3f1c2a9e-7b4d-4e2a-9c1f-5d6e7f8a9b0c');
+    ['withdraw', (id: string) => service.openWithdrawCredentialDialog(id), 'withdrawCredential'],
+    ['archive', (id: string) => service.openArchiveCredentialDialog(id), 'archiveCredential'],
+  ] as const)('%s (PRD EUD-303 FR-07 to FR-10)', (action, openDialog, apiMethod) => {
+    const issuanceId = '3f1c2a9e-7b4d-4e2a-9c1f-5d6e7f8a9b0c';
+    let dialogClosed$: Subject<unknown>;
 
-      const [, dialogData] = (mockDialog.openDialogWithCallback as jest.Mock).mock.calls[0];
+    const callback = (): (() => Observable<unknown>) => (mockDialog.openDialogWithCallback as jest.Mock).mock.calls[0][2];
+
+    beforeEach(() => {
+      dialogClosed$ = new Subject<unknown>();
+      (mockDialog.openDialogWithCallback as jest.Mock).mockReturnValue({ afterClosed: () => dialogClosed$.asObservable() });
+      (mockCredentialProcedure[apiMethod] as jest.Mock).mockReturnValue(of(void 0));
+    });
+
+    it('asks for confirmation with the texts of the wireframes and the action confirmation look', () => {
+      openDialog(issuanceId).subscribe();
+
+      const [component, dialogData] = (mockDialog.openDialogWithCallback as jest.Mock).mock.calls[0];
+      expect(component).toBe(DialogComponent);
+      expect(dialogData.title).toBe(`credentialDetails.${action}CredentialConfirm.title`);
+      expect(dialogData.message).toBe(`credentialDetails.${action}CredentialConfirm.message`);
       expect(dialogData.confirmationLabel).toBe(`credentialDetails.${action}CredentialConfirm.confirm`);
       expect(dialogData.cancelLabel).toBeUndefined(); // the shared "Cancel"
       expect(dialogData.style).toBe('credential-action-dialog');
-    });
-
-    // An 'error' status would paint the confirm button red (mat-warn), which the
-    // credential-action-dialog style no longer overrides so that a failed action's Close stays red.
-    it('opens with the default status so its confirm button stays primary', () => {
-      openDialog('3f1c2a9e-7b4d-4e2a-9c1f-5d6e7f8a9b0c');
-
-      const [, dialogData] = (mockDialog.openDialogWithCallback as jest.Mock).mock.calls[0];
+      expect(dialogData.confirmationType).toBe('async');
+      // An 'error' status would paint the confirm button red (mat-warn).
       expect(dialogData.status).toBe('default');
     });
-  });
 
-  describe('executeActionByProcedureId', () => {
-    it('should error and return EMPTY if no procedureId', done => {
-      const result$ = service['executeActionByProcedureId']('', jest.fn(), 'tKey', 'mKey');
-      result$.subscribe({
-        complete: () => {
-          expect(consoleErrorSpy).toHaveBeenCalledWith('No procedure id.');
-          done();
-        }
-      });
+    it('sends nothing until the person confirms, and nothing when the dialog is cancelled (FR-08)', () => {
+      const outcomes: unknown[] = [];
+      let completed = false;
+      openDialog(issuanceId).subscribe({ next: outcome => outcomes.push(outcome), complete: () => (completed = true) });
+
+      dialogClosed$.next(false);
+
+      expect(mockCredentialProcedure[apiMethod]).not.toHaveBeenCalled();
+      expect(outcomes).toEqual([]);
+      expect(completed).toBe(true);
     });
 
-    it('should execute full flow on valid procedureId', done => {
-      const procId = 'procABC';
-      const actionSpy = jest.fn().mockReturnValue(of(void 0));
-      const titleKey = 'titleKey';
-      const messageKey = 'messageKey';
+    it('gives the success message of §5 once the API accepts, and says the process changed', () => {
+      const outcomes: unknown[] = [];
+      const changed: string[] = [];
+      service.issuanceChanged$.subscribe(id => changed.push(id));
+      openDialog(issuanceId).subscribe(outcome => outcomes.push(outcome));
 
-      service['executeActionByProcedureId'](procId, actionSpy, titleKey, messageKey)
-        .subscribe((res) => {
-          expect(actionSpy).toHaveBeenCalledWith(procId);
-          expect(mockDialog.openDialog).toHaveBeenCalledWith(DialogComponent, expect.objectContaining({ title: titleKey, message: messageKey }));
-          expect(mockRouter.navigate).toHaveBeenCalledWith(['/organization/credentials']);
-          expect(res).toBe(true);
-          done();
-        });
-    });
-  });
+      callback()().subscribe();
 
-  describe('executeActionByCredentialId', () => {
-    // todo test
-    // it('should error and return EMPTY if no credentialId', done => {
-    //   const result$ = service['executeActionByCredentialId']('', jest.fn(), 'tKey', 'mKey');
-    //   result$.subscribe({
-    //     complete: () => {
-    //       expect(consoleErrorSpy).toHaveBeenCalledWith("Couldn't get credential list from credential.");
-    //       done();
-    //     }
-    //   });
-    // });
-
-    // todo test
-    // it('should execute full flow on valid credentialId', done => {
-    //   const credId = 'credDEF';
-    //   const actionSpy = jest.fn().mockReturnValue(of(void 0));
-    //   const titleKey = 'tKey2';
-    //   const messageKey = 'mKey2';
-
-    //   service['executeActionByCredentialId'](credId, actionSpy, titleKey, messageKey)
-    //     .subscribe((res) => {
-    //       expect(actionSpy).toHaveBeenCalledWith(credId);
-    //       expect(mockDialog.openDialog).toHaveBeenCalledWith(DialogComponent, expect.objectContaining({ title: titleKey, message: messageKey }));
-    //       expect(mockRouter.navigate).toHaveBeenCalledWith(['/organization/credentials']);
-    //       expect(window.location.reload).toHaveBeenCalled();
-    //       expect(res).toBe(true);
-    //       done();
-    //     });
-    // });
-  });
-
-  describe('openArchiveCredentialDialog', () => {
-    it('should call openDialogWithCallback with correct DialogData', () => {
-      const issuanceId = 'cred789';
-      service.openArchiveCredentialDialog(issuanceId);
-      expect(mockDialog.openDialogWithCallback).toHaveBeenCalledTimes(1);
-      const [_, dialogData, callback] = (mockDialog.openDialogWithCallback as jest.Mock).mock.calls[0];
-      expect(dialogData.title).toBe('credentialDetails.archiveCredentialConfirm.title');
-      expect(dialogData.message).toBe('credentialDetails.archiveCredentialConfirm.message');
-      expect(dialogData.confirmationType).toBe('async');
-      expect(typeof callback).toBe('function');
-    });
-  });
-
-  describe('archiveCredential (callback behaviour)', () => {
-    it('callback success: should call credentialProcedureService.archiveCredential with the procedureId', done => {
-      const procedureId = 'proc-archive-001';
-      service.openArchiveCredentialDialog(procedureId);
-
-      const [_, __, callback] = (mockDialog.openDialogWithCallback as jest.Mock).mock.calls[0];
-      (callback() as any).subscribe(() => {
-        expect(mockCredentialProcedure.archiveCredential).toHaveBeenCalledWith(procedureId);
-        expect(mockDialog.openDialog).toHaveBeenCalled();
-        expect(mockRouter.navigate).toHaveBeenCalledWith(['/organization/credentials']);
-        done();
-      });
-    });
-
-    it('callback no confirmation: should NOT call archiveCredential if dialog is not confirmed', () => {
-      const procedureId = 'proc-archive-002';
-      service.openArchiveCredentialDialog(procedureId);
-      expect(mockCredentialProcedure.archiveCredential).not.toHaveBeenCalled();
-    });
-
-    it('callback 5xx error: callback should propagate error from archiveCredential', done => {
-      const procedureId = 'proc-archive-003';
-      const serverError = new Error('500 Server Error');
-      (mockCredentialProcedure.archiveCredential as jest.Mock).mockReturnValue(
-        new Observable((obs) => obs.error(serverError))
-      );
-
-      service.openArchiveCredentialDialog(procedureId);
-      const [_, __, callback] = (mockDialog.openDialogWithCallback as jest.Mock).mock.calls[0];
-      (callback() as any).subscribe({
-        next: () => fail('should have errored'),
-        error: (err: Error) => {
-          expect(err).toBe(serverError);
-          done();
+      expect(mockCredentialProcedure[apiMethod]).toHaveBeenCalledWith(issuanceId);
+      expect(outcomes).toEqual([{
+        action,
+        accepted: true,
+        message: {
+          key: `credentialManagement.messages.actions.${action === 'withdraw' ? 'withdrawn' : 'archived'}`,
+          sessionExpired: false, refreshDetail: true, noResults: false,
         },
+      }]);
+      expect(changed).toEqual([issuanceId]);
+    });
+
+    it('opens no success dialog and does not go back to the list (AD-5)', () => {
+      openDialog(issuanceId).subscribe();
+
+      callback()().subscribe();
+
+      expect(mockDialog.openDialog).not.toHaveBeenCalled();
+      expect(mockRouter.navigate).not.toHaveBeenCalled();
+    });
+
+    it('turns a rejection into its message instead of an error, so the dialog can close (ES-01)', () => {
+      (mockCredentialProcedure[apiMethod] as jest.Mock).mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 403, error: { type: 'insufficient_permission' } }))
+      );
+      const outcomes: { accepted: boolean; message: { key: string } }[] = [];
+      const changed = jest.fn();
+      service.issuanceChanged$.subscribe(changed);
+      openDialog(issuanceId).subscribe(outcome => outcomes.push(outcome));
+
+      let failed = false;
+      callback()().subscribe({ error: () => (failed = true) });
+
+      expect(failed).toBe(false);
+      expect(outcomes[0].accepted).toBe(false);
+      expect(outcomes[0].message.key).toBe('credentialManagement.messages.actions.forbidden');
+      expect(changed).not.toHaveBeenCalled();
+    });
+
+    it('says the process changed when it was already done by someone else (AC-10)', () => {
+      (mockCredentialProcedure[apiMethod] as jest.Mock).mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 409, error: { type: 'already_archived' } }))
+      );
+      const changed: string[] = [];
+      service.issuanceChanged$.subscribe(id => changed.push(id));
+      openDialog(issuanceId).subscribe();
+
+      callback()().subscribe();
+
+      expect(changed).toEqual([issuanceId]);
+    });
+  });
+
+  // FR-09 and ES-01 through the real confirmation dialog wrapper: a double click sends one request, and a
+  // failed action closes the dialog instead of leaving it without a way out.
+  describe('with the real confirmation dialog', () => {
+    let confirm$: Subject<boolean>;
+    let closed$: Subject<unknown>;
+    let dialogRef: { componentInstance: object; afterClosed: () => Observable<unknown>; close: jest.Mock; disableClose: boolean };
+    let archive: jest.Mock;
+
+    beforeEach(() => {
+      TestBed.resetTestingModule();
+      confirm$ = new Subject<boolean>();
+      closed$ = new Subject<unknown>();
+      dialogRef = {
+        componentInstance: { afterConfirm$: () => confirm$.asObservable(), updateData: jest.fn() },
+        afterClosed: () => closed$.asObservable(),
+        close: jest.fn(() => { closed$.next(undefined); closed$.complete(); }),
+        disableClose: false,
+      };
+      archive = jest.fn();
+      TestBed.configureTestingModule({
+        providers: [
+          CredentialActionsService,
+          DialogWrapperService,
+          { provide: CredentialProcedureService, useValue: { archiveCredential: archive } },
+          { provide: MatDialog, useValue: { open: jest.fn().mockReturnValue(dialogRef), openDialogs: [] } },
+          { provide: TranslateService, useValue: { instant: (key: string) => key } },
+        ],
       });
+      service = TestBed.inject(CredentialActionsService);
+    });
+
+    it('sends a single request when confirm is pressed twice (FR-09, NFR-3)', () => {
+      const response$ = new Subject<void>();
+      archive.mockReturnValue(response$);
+      service.openArchiveCredentialDialog('issuance-1').subscribe();
+
+      confirm$.next(true);
+      expect(dialogRef.disableClose).toBe(true);
+      confirm$.next(true);
+
+      expect(archive).toHaveBeenCalledTimes(1);
+      response$.next();
+      response$.complete();
+      expect(dialogRef.close).toHaveBeenCalled();
+    });
+
+    it('closes the dialog when the action fails, and the message goes to the panel (ES-01)', () => {
+      archive.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500, error: { type: 'internal_error' } })));
+      const outcomes: { message: { key: string } }[] = [];
+      service.openArchiveCredentialDialog('issuance-1').subscribe(outcome => outcomes.push(outcome));
+
+      confirm$.next(true);
+
+      expect(dialogRef.close).toHaveBeenCalled();
+      expect(outcomes.map(outcome => outcome.message.key)).toEqual(['credentialManagement.messages.actions.generic']);
     });
   });
 });

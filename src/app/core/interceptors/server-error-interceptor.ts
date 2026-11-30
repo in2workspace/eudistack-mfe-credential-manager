@@ -57,7 +57,9 @@ export class ServeErrorInterceptor implements HttpInterceptor {
         // The attestation list (GET /api/v1/issuances) and its search (POST /api/v1/issuances/search) show the
         // message of every answer of the query API above the table (design EUD-303 AD-4); a dialog on top would
         // hide it. The search body carries personal data, so it never reaches the console.
-        if (this.isIssuanceListRead(request) || this.isIssuanceSearch(request)) {
+        // The detail panel shows the message of its read (GET /api/v1/issuances/<id>) and of withdraw and archive
+        // (PATCH on the same route) itself, and closes the confirmation dialog first (design EUD-303 AD-4, AD-5).
+        if (this.isIssuanceListRead(request) || this.isIssuanceSearch(request) || this.isIssuanceItemCall(request)) {
           this.logIssuanceQueryError(error);
           return throwError(() => error);
         }
@@ -132,6 +134,12 @@ export class ServeErrorInterceptor implements HttpInterceptor {
     if (request.method !== 'GET') return false;
     const path = /^https?:\/\//.test(request.url) ? new URL(request.url).pathname : request.url;
     return path.endsWith(API_PATH.PROCEDURES);
+  }
+
+  private isIssuanceItemCall(request: HttpRequest<unknown>): boolean {
+    if (request.method !== 'GET' && request.method !== 'PATCH') return false;
+    const path = /^https?:\/\//.test(request.url) ? new URL(request.url).pathname : request.url;
+    return new RegExp(`${API_PATH.PROCEDURES}/[^/]+$`).test(path);
   }
 
   private isIssuanceSearch(request: HttpRequest<unknown>): boolean {

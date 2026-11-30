@@ -1,4 +1,4 @@
-import { LifeCycleStatus } from 'src/app/core/models/entity/lear-credential';
+import { IssuanceLifeCycleStatus } from 'src/app/core/models/dto/issuance-query.dto';
 import {
   statusHasArchiveCredentialButton,
   statusHasRevokeCredentialButton,
@@ -27,17 +27,17 @@ describe('Credential Helpers', () => {
   });
 
   describe('statusHasArchiveCredentialButton', () => {
-    const terminalStatuses: LifeCycleStatus[] = [
+    const terminalStatuses: IssuanceLifeCycleStatus[] = [
       'WITHDRAWN',
       'REVOKED',
       'EXPIRED',
     ];
-    const nonTerminalStatuses: LifeCycleStatus[] = [
+    // The states of the query API contract that do not offer Archive (FR-07), Archived included.
+    const nonTerminalStatuses: IssuanceLifeCycleStatus[] = [
       'DRAFT',
-      'PEND_SIGNATURE',
       'VALID',
-      'PEND_DOWNLOAD',
       'ISSUED',
+      'ARCHIVED',
     ];
 
     it.each(terminalStatuses)(

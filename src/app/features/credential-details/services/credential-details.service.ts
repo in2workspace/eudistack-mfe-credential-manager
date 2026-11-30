@@ -1,17 +1,20 @@
 import { computed, DestroyRef, inject, Injectable, Injector, Signal, signal, WritableSignal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { filter, forkJoin, Observable } from 'rxjs';
-import { CredentialProcedureService } from 'src/app/core/services/credential-procedure.service';
+import { filter, forkJoin, map, Observable, take, timer } from 'rxjs';
+import { IssuanceQueryService } from 'src/app/core/services/issuance-query.service';
+import { IssuanceDetail, IssuanceLifeCycleStatus } from 'src/app/core/models/dto/issuance-query.dto';
 import { CredentialIssuerMetadataService } from 'src/app/core/services/credential-issuer-metadata.service';
 import { CredentialConfigurationDto } from 'src/app/core/models/dto/credential-issuer-metadata.dto';
 import { DialogWrapperService } from 'src/app/shared/components/dialog/dialog-wrapper/dialog-wrapper.service';
-import { CredentialStatus, LEARCredential, CredentialProcedureDetails, LifeCycleStatus } from 'src/app/core/models/entity/lear-credential';
+import { CredentialStatus, LEARCredential } from 'src/app/core/models/entity/lear-credential';
 import { ComponentPortal } from '@angular/cdk/portal';
 import { EvaluatedExtendedDetailsField, ViewModelSchema, EvaluatedViewModelSchema, DetailsField, EvaluatedDetailsField, CustomDetailsField, EvaluatedExtendedDetailsGroupField } from 'src/app/core/models/entity/lear-credential-details';
 import { LifeCycleStatusService } from 'src/app/shared/services/life-cycle-status.service';
 import { AuthService } from 'src/app/core/services/auth.service';
 import { RoleType } from 'src/app/core/models/enums/auth-rol-type.enum';
-import { CredentialActionsService } from './credential-actions.service';
+import { CredentialActionsService, IssuanceActionOutcome } from './credential-actions.service';
+import { IssuanceMessage, toIssuanceMessage } from 'src/app/features/credential-management/helpers/issuance-query-error.helpers';
+import { LEARCredentialDataNormalizer } from '../utils/lear-credential-data-normalizer';
 import { DynamicSchemaBuilder } from './dynamic-schema-builder.service';
 import { StatusClass } from 'src/app/core/models/entity/lear-credential-management';
 import { statusHasRevokeCredentialButton, statusHasWithdrawCredentialButton, statusHasArchiveCredentialButton } from '../helpers/actions-helpers';
@@ -22,6 +25,25 @@ import { getCredentialTypeFamilyLabelKey } from 'src/app/core/helpers/credential
 import { CredentialFormat, FORMAT_LABEL_MAP } from 'src/app/core/models/entity/lear-credential-issuance';
 import { parseCredentialConfigurationId } from 'src/app/core/helpers/credential-configuration-id';
 import { FORMAT_FAMILY_LABEL_KEYS } from 'src/app/features/settings/catalog/catalog.models';
+
+/** Time the "session expired" message stays on screen before the sign-in starts (same as the list). */
+export const DETAIL_SESSION_EXPIRED_REDIRECT_MS = 3000;
+
+/**
+ * The detail of the query API (contract of design EUD-255 1.1) ready for the panel: the process data as the
+ * API gives it, and the attestation data normalized once for the schema builders, plus the raw one for the
+ * format-aware paths of the dynamic schema.
+ */
+export interface LoadedIssuanceDetail extends Omit<IssuanceDetail, 'credential'> {
+  credential: { vc: LEARCredential };
+  rawVc?: unknown;
+}
+
+/** The message the panel shows above its header: the outcome of an action, or why the detail did not load. */
+export interface DetailNotice {
+  key: string;
+  kind: 'success' | 'error';
+}
 
 /** A credential format ready to render: its i18n key, or the raw token when the UI has no label for it. */
 export interface CredentialFormatDisplay {
@@ -34,10 +56,17 @@ export interface CredentialFormatDisplay {
 export class CredentialDetailsService {
   // CREDENTIAL DATA
   public procedureId$ = signal<string>('');
-  public credentialProcedureDetails$ = signal<CredentialProcedureDetails | undefined>(undefined);
-  public loadError$ = signal<'request' | 'missingCredential' | undefined>(undefined);
-  public lifeCycleStatus$ = computed<LifeCycleStatus | undefined>(() => {
-    return this.credentialProcedureDetails$()?.lifeCycleStatus;
+  public credentialProcedureDetails$ = signal<LoadedIssuanceDetail | undefined>(undefined);
+  /** `missingCredential`: the process came without attestation data; a message: the detail could not be read. */
+  public loadError$ = signal<'missingCredential' | IssuanceMessage | undefined>(undefined);
+  /** The message of the last action, shown above the header (design EUD-303 AD-5). */
+  public actionNotice$ = signal<DetailNotice | null>(null);
+  /** True once a withdraw or archive may have changed the process while the panel is open. */
+  public changedByAction$ = signal(false);
+  /** The archived view opens the detail without any action (design EUD-303 AD-6). */
+  public readonly readOnlyView$ = signal(false);
+  public lifeCycleStatus$ = computed<IssuanceLifeCycleStatus | undefined>(() => {
+    return this.credentialProcedureDetails$()?.life_cycle_status;
   });
   public email$ = computed<string | undefined>(() => {
     return this.credentialProcedureDetails$()?.email;
@@ -115,7 +144,9 @@ export class CredentialDetailsService {
   // its tenant, an organization administrator only lists its own, and the attestation content never
   // takes part (FR-07).
   private readonly authService = inject(AuthService);
-  private readonly canWrite = computed<boolean>(() => this.authService.roleType() !== RoleType.SYSADMIN_READONLY);
+  private readonly canWrite = computed<boolean>(() =>
+    this.authService.roleType() !== RoleType.SYSADMIN_READONLY && !this.readOnlyView$()
+  );
 
   public showRevokeCredentialButton$ = computed<boolean>(() => {
     const status = this.lifeCycleStatus$();
@@ -137,7 +168,8 @@ export class CredentialDetailsService {
   });
 
   private readonly actionsService = inject(CredentialActionsService);
-  private readonly credentialProcedureService = inject(CredentialProcedureService);
+  private readonly issuanceQuery = inject(IssuanceQueryService);
+  private readonly normalizer = new LEARCredentialDataNormalizer();
   private readonly metadataService = inject(CredentialIssuerMetadataService);
   private readonly dynamicSchemaBuilder = inject(DynamicSchemaBuilder);
   private readonly dialog = inject(DialogWrapperService);
@@ -155,7 +187,7 @@ export class CredentialDetailsService {
     // A revocation leaves the drawer open: read the detail again so it shows the attestation as Revoked.
     this.actionsService.credentialRevoked$
       .pipe(
-        filter(issuanceId => issuanceId === this.credentialProcedureDetails$()?.procedure_id),
+        filter(issuanceId => issuanceId === this.credentialProcedureDetails$()?.id),
         takeUntilDestroyed(this.destroyRef)
       )
       .subscribe(() => this.loadCredentialModels());
@@ -171,6 +203,7 @@ export class CredentialDetailsService {
       this.metadataService.loadMetadata(),
     ]).subscribe({
       next: ([data]) => {
+        this.loadError$.set(undefined);
         this.credentialProcedureDetails$.set(data);
         const vc = this.credential$();
         if (!vc) {
@@ -183,11 +216,18 @@ export class CredentialDetailsService {
         const mappedSchema = this.evaluateSchemaValues(schema, vcForEvaluation);
         this.setViewModels(mappedSchema, this.injector);
       },
-      error: () => this.loadError$.set('request'),
+      // The panel stays open with the message of the answer (design EUD-303 AD-4); the API's text is never shown.
+      error: error => {
+        const message = toIssuanceMessage('detail', error);
+        this.loadError$.set(message);
+        if (message.sessionExpired) {
+          this.signInAgain();
+        }
+      },
     });
   }
 
-  private resolveSchema(data: CredentialProcedureDetails, vc: LEARCredential): { schema: ViewModelSchema; vcForEvaluation: LEARCredential } {
+  private resolveSchema(data: LoadedIssuanceDetail, vc: LEARCredential): { schema: ViewModelSchema; vcForEvaluation: LEARCredential } {
     const configId = data.credential_configuration_id;
     if (configId) {
       const config = this.metadataService.getConfigurationById(configId);
@@ -237,7 +277,7 @@ export class CredentialDetailsService {
   }
 
   public openWithdrawCredentialDialog(): void {
-    if(this.lifeCycleStatus$() !== 'DRAFT'){
+    if(!this.showWithdrawCredentialButton$()){
       console.error("Only credentials with status DRAFT can be withdrawn.");
       this.dialog.openErrorInfoDialog(DialogComponent, 'error.unknown_error');
       return;
@@ -249,7 +289,7 @@ export class CredentialDetailsService {
       this.dialog.openErrorInfoDialog(DialogComponent, 'error.unknown_error');
       return;
     }
-    return this.actionsService.openWithdrawCredentialDialog(procedureId);
+    this.actionsService.openWithdrawCredentialDialog(procedureId).subscribe(outcome => this.onActionOutcome(outcome));
   }
 
   public openRevokeCredentialDialog(): void{
@@ -259,7 +299,7 @@ export class CredentialDetailsService {
       return;
     }
 
-    const issuanceId = this.credentialProcedureDetails$()?.procedure_id;
+    const issuanceId = this.credentialProcedureDetails$()?.id;
     if(!issuanceId){
       console.error("Couldn't get issuance id from credential.");
       this.dialog.openErrorInfoDialog(DialogComponent, 'error.unknown_error');
@@ -269,7 +309,7 @@ export class CredentialDetailsService {
   }
 
   public openArchiveCredentialDialog(): void {
-    if(this.lifeCycleStatus$() !== 'WITHDRAWN' && this.lifeCycleStatus$() !== 'REVOKED' && this.lifeCycleStatus$() !== 'EXPIRED'){
+    if(!this.showArchiveCredentialButton$()){
       console.error("Only credentials with status WITHDRAWN, REVOKED or EXPIRED can be archived.");
       this.dialog.openErrorInfoDialog(DialogComponent, 'error.unknown_error');
       return;
@@ -280,15 +320,51 @@ export class CredentialDetailsService {
       this.dialog.openErrorInfoDialog(DialogComponent, 'error.unknown_error');
       return;
     }
-    return this.actionsService.openArchiveCredentialDialog(procedureId);
+    this.actionsService.openArchiveCredentialDialog(procedureId).subscribe(outcome => this.onActionOutcome(outcome));
+  }
+
+  /**
+   * The panel keeps open after an action (design EUD-303 AD-5): it shows the message of the answer and, when the
+   * action was accepted or the process had already changed, reads the detail again to show the new state.
+   * Any other rejection leaves the state as it was (FR-10).
+   */
+  private onActionOutcome(outcome: IssuanceActionOutcome): void {
+    this.actionNotice$.set({ key: outcome.message.key, kind: outcome.accepted ? 'success' : 'error' });
+    if (outcome.message.refreshDetail) {
+      this.changedByAction$.set(true);
+      this.loadCredentialModels();
+    }
+    if (outcome.message.sessionExpired) {
+      this.signInAgain();
+    }
+  }
+
+  private signInAgain(): void {
+    timer(DETAIL_SESSION_EXPIRED_REDIRECT_MS)
+      .pipe(take(1), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.authService.login());
   }
 
   private getProcedureId(): string{
     return this.procedureId$();
   }
 
-  private loadCredentialDetails(): Observable<CredentialProcedureDetails> {
-    return this.credentialProcedureService.fetchCredentialProcedureById(this.procedureId$());
+  /**
+   * The detail of the query API with its attestation data normalized. The API returns the data stored at
+   * issuance; a legacy JWT payload still wraps it in `vc`.
+   */
+  private loadCredentialDetails(): Observable<LoadedIssuanceDetail> {
+    return this.issuanceQuery.detail(this.procedureId$()).pipe(
+      map(detail => {
+        const stored = (detail.credential ?? {}) as Record<string, unknown>;
+        const credentialData = ('vc' in stored ? stored['vc'] : stored) as LEARCredential;
+        return {
+          ...detail,
+          credential: { vc: this.normalizer.normalizeLearCredential(credentialData) },
+          rawVc: credentialData,
+        };
+      })
+    );
   }
 
 private evaluateSchemaValues(

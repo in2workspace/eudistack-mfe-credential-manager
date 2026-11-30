@@ -111,6 +111,17 @@
     "email": "Correo electrónico"
   },
 "credentialDetails": {
+    "process": {
+      "title": "Proceso",
+      "subject": "Sujeto",
+      "email": "Correo",
+      "organization": "Organización",
+      "delivery": "Entrega",
+      "validity": "Vigencia",
+      "created": "Creado",
+      "createdBy": "{{date}} por {{actor}}",
+      "updated": "Último cambio"
+    },
     "revokedOn": "Revocada el",
     "dateAtTime": "{{date}} a las {{time}}",
     "loadError": "No se ha podido cargar la credencial.",
@@ -212,22 +223,14 @@
       "generic": "No se ha podido revocar la atestación. No se ha cambiado nada."
     },
     "withdrawCredentialConfirm": {
-      "title": "¿Retirar credencial?",
-      "message": "Esta acción no se puede deshacer.",
-      "confirm": "Sí, retirar"
-    },
-    "withdrawCredentialSuccess": {
-      "title": "Credencial retirada",
-      "message": "La credencial ha sido retirada correctamente."
+      "title": "¿Retirar este proceso?",
+      "message": "La oferta dejará de funcionar y la persona no podrá obtener la atestación. No se puede deshacer.",
+      "confirm": "Retirar"
     },
     "archiveCredentialConfirm": {
-      "title": "¿Archivar credencial?",
-      "message": "Esta acción no se puede deshacer.",
-      "confirm": "Sí, archivar"
-    },
-    "archiveCredentialSuccess": {
-      "title": "Credencial archivada",
-      "message": "La credencial ha sido archivada correctamente."
+      "title": "¿Archivar este proceso?",
+      "message": "El proceso pasará a Archivadas. No se puede deshacer.",
+      "confirm": "Archivar"
     }
   },
   "credentialOffer": {
@@ -259,6 +262,11 @@
     }
   },
   "credentialManagement": {
+    "tabs": {
+      "label": "Vistas de atestaciones",
+      "main": "Atestaciones",
+      "archived": "Archivadas"
+    },
     "statusLabel": {
       "DRAFT": "Borrador",
       "ISSUED": "Emitida",

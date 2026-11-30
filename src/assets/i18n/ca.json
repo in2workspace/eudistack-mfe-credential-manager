@@ -110,6 +110,17 @@
     "email": "Correu electrònic"
   },
   "credentialDetails": {
+    "process": {
+      "title": "Procés",
+      "subject": "Subjecte",
+      "email": "Correu",
+      "organization": "Organització",
+      "delivery": "Lliurament",
+      "validity": "Vigència",
+      "created": "Creat",
+      "createdBy": "{{date}} per {{actor}}",
+      "updated": "Últim canvi"
+    },
     "revokedOn": "Revocada el",
     "dateAtTime": "{{date}} a les {{time}}",
     "loadError": "No s'ha pogut carregar la credencial.",
@@ -211,22 +222,14 @@
       "generic": "No s'ha pogut revocar l'atestació. No s'ha canviat res."
     },
     "withdrawCredentialConfirm": {
-      "title": "Vols retirar la credencial?",
-      "message": "Aquesta acció no es pot desfer.",
-      "confirm": "Sí, retira-la"
-    },
-    "withdrawCredentialSuccess": {
-      "title": "Credencial retirada",
-      "message": "La credencial ha estat retirada correctament."
+      "title": "Retirar aquest procés?",
+      "message": "L'oferta deixarà de funcionar i la persona no podrà obtenir l'atestació. No es pot desfer.",
+      "confirm": "Retirar"
     },
     "archiveCredentialConfirm": {
-      "title": "Vols arxivar la credencial?",
-      "message": "Aquesta acció no es pot desfer.",
-      "confirm": "Sí, arxiva-la"
-    },
-    "archiveCredentialSuccess": {
-      "title": "Credencial arxivada",
-      "message": "La credencial ha estat arxivada correctament."
+      "title": "Arxivar aquest procés?",
+      "message": "El procés passarà a Arxivades. No es pot desfer.",
+      "confirm": "Arxivar"
     }
   },
   "credentialOffer": {
@@ -258,6 +261,11 @@
     }
   },
   "credentialManagement": {
+    "tabs": {
+      "label": "Vistes d'atestacions",
+      "main": "Atestacions",
+      "archived": "Arxivades"
+    },
     "statusLabel": {
       "DRAFT": "Esborrany",
       "ISSUED": "Emesa",

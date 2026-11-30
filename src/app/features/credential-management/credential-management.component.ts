@@ -1,6 +1,6 @@
 import { AfterViewInit, Component, OnInit, inject, DestroyRef, ElementRef, NgZone, computed, signal } from '@angular/core';
 import { MatTable, MatColumnDef, MatHeaderCellDef, MatHeaderCell, MatCellDef, MatCell, MatHeaderRowDef, MatHeaderRow, MatRowDef, MatRow } from '@angular/material/table';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { Location } from '@angular/common';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import {
@@ -82,10 +82,14 @@ interface DrawerHistoryState {
         FilterDropdownComponent,
         IssuanceSearchComponent,
         RouterLink,
+        RouterLinkActive,
     ],
 })
 export class CredentialManagementComponent implements OnInit, AfterViewInit {
-  protected readonly mode: IssuanceListMode = 'main';
+  /** The main view or the archived one, fixed by the route (design EUD-303 AD-6). */
+  protected readonly mode: IssuanceListMode =
+    inject(ActivatedRoute).snapshot?.data?.['mode'] === 'archived' ? 'archived' : 'main';
+  protected readonly isArchived = this.mode === 'archived';
 
   private readonly authService = inject(AuthService);
   private readonly listState = inject(CredentialListStateService);
@@ -304,10 +308,12 @@ export class CredentialManagementComponent implements OnInit, AfterViewInit {
       return;
     }
 
-    const data: CredentialDetailsDrawerData = {
-      procedureId,
-      lastUpdated: computed(() => this.rows().find(row => row.id === procedureId)?.updated),
-    };
+    const data: CredentialDetailsDrawerData = { procedureId, readOnly: this.mode === 'archived' };
+
+    // A withdraw or archive done in the panel is shown in the list once the panel closes: the first page is asked
+    // again with the same filters, so the process lands where it belongs (design EUD-303 AD-5).
+    let changedByAction = false;
+    const changes = this.credentialActions.issuanceChanged$.subscribe(() => (changedByAction = true));
 
     this.drawerRef = this.dialog.open<CredentialDetailsDrawerComponent, CredentialDetailsDrawerData>(
       CredentialDetailsDrawerComponent,
@@ -325,8 +331,12 @@ export class CredentialManagementComponent implements OnInit, AfterViewInit {
       .afterClosed()
       .pipe(take(1))
       .subscribe(() => {
+        changes.unsubscribe();
         this.drawerRef = undefined;
         this.leaveDrawerEntry();
+        if (changedByAction) {
+          this.listState.reload(this.mode);
+        }
       });
   }
 

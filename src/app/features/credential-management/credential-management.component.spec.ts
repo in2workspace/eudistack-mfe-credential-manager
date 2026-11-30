@@ -579,19 +579,15 @@ describe('CredentialManagementComponent', () => {
       });
     });
 
-    it('hands the drawer a last-updated date that follows the list once it loads', () => {
+    it('opens the drawer of the main view with its actions', () => {
       const open = jest.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
         afterClosed: () => new Subject(),
         close: jest.fn(),
       } as never);
 
       queryParamMap$.next(convertToParamMap({ id: ID }));
-      const data = open.mock.calls[0][1]!.data as CredentialDetailsDrawerData;
-      expect(data.lastUpdated()).toBeUndefined();
 
-      answer({ issuances: [summary({ life_cycle_status: 'REVOKED', updated: '2026-06-25T16:42:00Z' })], next_cursor: null });
-
-      expect(data.lastUpdated()).toBe('2026-06-25T16:42:00Z');
+      expect(open.mock.calls[0][1]!.data as CredentialDetailsDrawerData).toEqual({ procedureId: ID, readOnly: false });
     });
 
     it('does not reopen the drawer while it is already showing the same process', () => {
@@ -624,6 +620,56 @@ describe('CredentialManagementComponent', () => {
       expect(calls).toHaveLength(requests);
       expect(component.filters().statuses).toEqual(['VALID']);
       expect(component.rows().map(row => row.id)).toEqual(['a', 'b']);
+    });
+  });
+
+  describe('refresh after a withdraw or archive in the panel (AD-5)', () => {
+    let closed$: Subject<unknown>;
+
+    beforeEach(() => {
+      closed$ = new Subject<unknown>();
+      jest.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
+        afterClosed: () => closed$.asObservable(),
+        close: jest.fn(),
+      } as never);
+      answer({ issuances: [summary({ id: 'a' })], next_cursor: 'c2' });
+      component.onStatusFilterChange(['DRAFT']);
+      answer({ issuances: [summary({ id: 'a' })], next_cursor: 'c2' });
+      component.loadMore();
+      answer({ issuances: [summary({ id: 'b' })], next_cursor: null });
+    });
+
+    it('asks the first page again with the same filters once the panel closes, not before (AC-09)', () => {
+      queryParamMap$.next(convertToParamMap({ id: ID }));
+      const requests = calls.length;
+
+      TestBed.inject(CredentialActionsService).issuanceChanged$.next(ID);
+      expect(calls).toHaveLength(requests);
+
+      closed$.next(undefined);
+
+      const last = calls[calls.length - 1];
+      expect(calls).toHaveLength(requests + 1);
+      expect(last.cursor).toBeUndefined();
+      expect(last.filters.life_cycle_status).toEqual(['DRAFT']);
+    });
+
+    it('keeps the loaded pages when the panel closes without any change', () => {
+      queryParamMap$.next(convertToParamMap({ id: ID }));
+      const requests = calls.length;
+
+      closed$.next(undefined);
+
+      expect(calls).toHaveLength(requests);
+      expect(component.rows().map(row => row.id)).toEqual(['a', 'b']);
+    });
+
+    it('ignores a change made while no panel of this list is open', () => {
+      const requests = calls.length;
+
+      TestBed.inject(CredentialActionsService).issuanceChanged$.next(ID);
+
+      expect(calls).toHaveLength(requests);
     });
   });
 
@@ -935,5 +981,72 @@ describe('CredentialManagementComponent', () => {
 
     expect(component.statusOptions().find(option => option.value === 'VALID')!.label).toBe('Valid');
     expect(component.entryOptions().find(option => option.value === 'doctor.sd.1')!.label).toBe('Doctor ID');
+  });
+  describe('tabs (AD-6)', () => {
+    it('link to the main view and to the archived view', () => {
+      const main = el('#tab-main') as HTMLAnchorElement;
+      const archived = el('#tab-archived') as HTMLAnchorElement;
+
+      expect(main.getAttribute('href')).toBe('/organization/credentials');
+      expect(archived.getAttribute('href')).toBe('/organization/credentials/archived');
+      expect(main.textContent).toContain('credentialManagement.tabs.main');
+      expect(archived.textContent).toContain('credentialManagement.tabs.archived');
+    });
+  });
+
+  describe('archived view (AC-12, FR-11)', () => {
+    let archived: CredentialManagementComponent;
+    let archivedFixture: ComponentFixture<CredentialManagementComponent>;
+    const archivedEl = (selector: string): HTMLElement | null => archivedFixture.nativeElement.querySelector(selector);
+
+    beforeEach(() => {
+      fixture.destroy();
+      calls = [];
+      (TestBed.inject(ActivatedRoute).snapshot as { data?: object }).data = { mode: 'archived' };
+      archivedFixture = TestBed.createComponent(CredentialManagementComponent);
+      archived = archivedFixture.componentInstance;
+      archivedFixture.detectChanges();
+    });
+
+    const answerArchived = (list: IssuanceList): void => {
+      const response = calls[calls.length - 1].response;
+      response.next(list);
+      response.complete();
+      archivedFixture.detectChanges();
+    };
+
+    it('asks the API only for Archived', () => {
+      expect(calls[0].filters.life_cycle_status).toEqual(['ARCHIVED']);
+    });
+
+    it('has no state filter, but keeps the entry filter and the search', () => {
+      expect(archivedEl('#status-filter')).toBeNull();
+      expect(archivedEl('#entry-filter')).not.toBeNull();
+      expect(archivedEl('app-issuance-search')).not.toBeNull();
+    });
+
+    it('keeps its own filters apart from the main view', () => {
+      archived.onEntryFilterChange('doctor.sd.1');
+
+      expect(calls[calls.length - 1].filters).toEqual({ life_cycle_status: ['ARCHIVED'], credential_configuration_id: 'doctor.sd.1' });
+    });
+
+    it('says "No hay atestaciones archivadas." when there is none, with no button to issue', () => {
+      answerArchived({ issuances: [], next_cursor: null });
+
+      expect(archivedEl('#empty-state-no-credentials')!.textContent).toContain('credentialManagement.listState.noArchived');
+      expect(archivedEl('#empty-state-create-btn')).toBeNull();
+    });
+
+    it('opens the detail without any action', () => {
+      const open = jest.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
+        afterClosed: () => new Subject(),
+        close: jest.fn(),
+      } as never);
+
+      queryParamMap$.next(convertToParamMap({ id: ID }));
+
+      expect(open.mock.calls[0][1]!.data as CredentialDetailsDrawerData).toEqual({ procedureId: ID, readOnly: true });
+    });
   });
 });

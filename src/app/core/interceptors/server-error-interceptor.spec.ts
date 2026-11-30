@@ -467,13 +467,31 @@ it('should handle errors silently for IAM endpoint and rethrow error', done => {
       expect(JSON.stringify(consoleError.mock.calls)).not.toContain('garcia');
     });
 
-    it('should still show the dialog for a failed GET of the detail, until the panel handles it', () => {
+    // EUD-376: the detail panel shows the message of its read and of withdraw and archive itself, and the
+    // confirmation dialog is closed before it (design EUD-303 AD-4, AD-5).
+    it.each(['GET', 'PATCH'])('should rethrow a failed %s of one process without a dialog', method => {
+      jest.spyOn(console, 'error').mockImplementation(() => undefined);
       const detailUrl = `${url}/3f2b8c1e-0a52-4d0e-9b7a-0a1b2c3d4e5f`;
-      const httpErrorResponse = new HttpErrorResponse({ status: 500, statusText: 'Server Error', url: detailUrl });
+      const httpErrorResponse = new HttpErrorResponse({ status: 403, statusText: 'Forbidden', url: detailUrl, error: { type: 'insufficient_permission' } });
+      httpHandler.handle.mockReturnValue(throwError(() => httpErrorResponse));
+
+      let seen: HttpErrorResponse | undefined;
+      interceptor.intercept({ url: detailUrl, method } as HttpRequest<any>, httpHandler).subscribe({
+        next: () => fail('expected an error, not a response'),
+        error: (err: HttpErrorResponse) => (seen = err),
+      });
+
+      expect(seen?.status).toBe(403);
+      expect(dialogServiceSpy.openErrorInfoDialog).not.toHaveBeenCalled();
+    });
+
+    it('should still show the dialog for another call under a process, such as a credential offer of it', () => {
+      const offerUrl = `${url}/3f2b8c1e-0a52-4d0e-9b7a-0a1b2c3d4e5f/offer`;
+      const httpErrorResponse = new HttpErrorResponse({ status: 500, statusText: 'Server Error', url: offerUrl });
       httpHandler.handle.mockReturnValue(throwError(() => httpErrorResponse));
       translateServiceSpy.instant.mockReturnValue('error.internal_server');
 
-      interceptor.intercept({ url: detailUrl, method: 'GET' } as HttpRequest<any>, httpHandler).subscribe({
+      interceptor.intercept({ url: offerUrl, method: 'GET' } as HttpRequest<any>, httpHandler).subscribe({
         next: () => fail('expected an error, not a response'),
         error: () => undefined,
       });

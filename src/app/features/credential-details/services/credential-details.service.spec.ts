@@ -4,7 +4,10 @@ import { CredentialDetailsService } from './credential-details.service';
 import { FormBuilder } from '@angular/forms';
 import { TranslateModule } from '@ngx-translate/core';
 import { Router } from '@angular/router';
-import { CredentialProcedureService } from 'src/app/core/services/credential-procedure.service';
+import { IssuanceQueryService } from 'src/app/core/services/issuance-query.service';
+import { HttpErrorResponse } from '@angular/common/http';
+import { EMPTY } from 'rxjs';
+import { IssuanceActionOutcome } from './credential-actions.service';
 import { DialogWrapperService } from 'src/app/shared/components/dialog/dialog-wrapper/dialog-wrapper.service';
 import { CredentialActionsService } from './credential-actions.service';
 import { CredentialIssuerMetadataService } from 'src/app/core/services/credential-issuer-metadata.service';
@@ -20,14 +23,15 @@ import { LEARCredentialDataNormalizer } from '../utils/lear-credential-data-norm
 describe('CredentialDetailsService', () => {
   let service: CredentialDetailsService;
 
-  const mockCredentialProcedureService = {
-    fetchCredentialProcedureById: jest.fn(),
+  const mockIssuanceQueryService = {
+    detail: jest.fn(),
   };
 
   const mockCredentialActionsService = {
     credentialRevoked$: new Subject<string>(),
     openRevokeCredentialDialog: jest.fn(),
-    openArchiveCredentialDialog: jest.fn(),
+    openWithdrawCredentialDialog: jest.fn().mockReturnValue(EMPTY),
+    openArchiveCredentialDialog: jest.fn().mockReturnValue(EMPTY),
   };
 
   const mockMetadataService = {
@@ -43,6 +47,7 @@ describe('CredentialDetailsService', () => {
 
   const mockAuthService = {
     getUserRole: jest.fn().mockReturnValue(RoleType.LEAR),
+    login: jest.fn(),
     roleType: signal(RoleType.LEAR),
     tenantType: signal('simple'),
     isSysAdminRole: signal(false),
@@ -51,13 +56,17 @@ describe('CredentialDetailsService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockCredentialActionsService.openWithdrawCredentialDialog.mockReturnValue(EMPTY);
+    mockCredentialActionsService.openArchiveCredentialDialog.mockReturnValue(EMPTY);
+    // Some tests switch the shared role to read only: each test starts from a role that can write.
+    mockAuthService.roleType.set(RoleType.LEAR);
 
     TestBed.configureTestingModule({
       imports: [TranslateModule.forRoot()],
       providers: [
         CredentialDetailsService,
         FormBuilder,
-        { provide: CredentialProcedureService, useValue: mockCredentialProcedureService },
+        { provide: IssuanceQueryService, useValue: mockIssuanceQueryService },
         { provide: CredentialActionsService, useValue: mockCredentialActionsService },
         { provide: CredentialIssuerMetadataService, useValue: mockMetadataService },
         { provide: DialogWrapperService, useValue: mockDialogWrapperService },
@@ -157,8 +166,8 @@ describe('CredentialDetailsService', () => {
       expect(service.lifeCycleStatus$()).toBeUndefined();
     });
 
-    it('lifeCycleStatus$() should return data.lifeCycleStatus', () => {
-      const payload = { lifeCycleStatus: 'PENDING' } as any;
+    it('lifeCycleStatus$() should return data.life_cycle_status', () => {
+      const payload = { life_cycle_status: 'PENDING' } as any;
       service.credentialProcedureDetails$.set(payload);
       expect(service.lifeCycleStatus$()).toBe('PENDING');
     });
@@ -343,7 +352,7 @@ describe('CredentialDetailsService', () => {
           ['no credential status', undefined],
         ])('showRevokeCredentialButton$() returns true for VALID and %s', (_label: string, credentialStatus: object | undefined) => {
           service.credentialProcedureDetails$.set({
-            lifeCycleStatus: 'VALID',
+            life_cycle_status: 'VALID',
             credential: {
               vc: {
                 validFrom: '',
@@ -359,7 +368,7 @@ describe('CredentialDetailsService', () => {
         it('showRevokeCredentialButton$() returns false for VALID when the role is read only', () => {
           mockAuthService.roleType.set(RoleType.SYSADMIN_READONLY);
           try {
-            service.credentialProcedureDetails$.set({ lifeCycleStatus: 'VALID', credential: { vc: {} } } as any);
+            service.credentialProcedureDetails$.set({ life_cycle_status: 'VALID', credential: { vc: {} } } as any);
 
             expect(service.showRevokeCredentialButton$()).toBe(false);
           } finally {
@@ -369,7 +378,7 @@ describe('CredentialDetailsService', () => {
 
         it('showRevokeCredentialButton$() returns false for a non-VALID lifecycle status', () => {
           service.credentialProcedureDetails$.set({
-            lifeCycleStatus: 'DRAFT',
+            life_cycle_status: 'DRAFT',
             credential: {
               vc: {
                 validFrom: '',
@@ -414,7 +423,7 @@ describe('CredentialDetailsService', () => {
 
           it('showRevokeCredentialButton$() returns true when the credential belongs to the admin organization', () => {
             service.credentialProcedureDetails$.set({
-              lifeCycleStatus: 'VALID',
+              life_cycle_status: 'VALID',
               credential: { vc: buildSdCredential('VATES-A15456585') },
             } as any);
 
@@ -423,7 +432,7 @@ describe('CredentialDetailsService', () => {
 
           it('showRevokeCredentialButton$() returns true when the credential belongs to another organization of the tenant', () => {
             service.credentialProcedureDetails$.set({
-              lifeCycleStatus: 'VALID',
+              life_cycle_status: 'VALID',
               credential: { vc: buildSdCredential('VATES-B00000000') },
             } as any);
 
@@ -439,7 +448,7 @@ describe('CredentialDetailsService', () => {
 
       it('showActionsButtonsContainer$() és true si almenys un botó està visible', () => {
         service.credentialProcedureDetails$.set({
-          lifeCycleStatus: 'DRAFT',
+          life_cycle_status: 'DRAFT',
           credential: { vc: { type: ['learcredential.employee.w3c.1'], validFrom: '', validUntil: '', credentialStatus: 'OK' } }
         } as any);
 
@@ -452,8 +461,8 @@ describe('CredentialDetailsService', () => {
 describe('openRevokeCredentialDialog', () => {
   it('opens the revocation dialog of the issuance for a VALID credential, whatever its status list type', () => {
     service.credentialProcedureDetails$.set({
-      procedure_id: 'issuance-1',
-      lifeCycleStatus: 'VALID',
+      id: 'issuance-1',
+      life_cycle_status: 'VALID',
       credential: { vc: { credentialStatus: { type: 'PlainListEntity' } } },
     } as any);
 
@@ -465,7 +474,7 @@ describe('openRevokeCredentialDialog', () => {
 
   it('does not open the dialog when the credential is not VALID', () => {
     jest.spyOn(console, 'error').mockImplementation(() => undefined);
-    service.credentialProcedureDetails$.set({ procedure_id: 'issuance-1', lifeCycleStatus: 'REVOKED', credential: { vc: {} } } as any);
+    service.credentialProcedureDetails$.set({ id: 'issuance-1', life_cycle_status: 'REVOKED', credential: { vc: {} } } as any);
 
     service.openRevokeCredentialDialog();
 
@@ -478,7 +487,7 @@ describe('after a revocation', () => {
   function loadProcedure(procedureId: string) {
     const svc: any = service;
     const vc = { foo: 'bar' };
-    jest.spyOn(svc, 'loadCredentialDetails').mockReturnValue(of({ procedure_id: procedureId, credential: { vc } }));
+    jest.spyOn(svc, 'loadCredentialDetails').mockReturnValue(of({ id: procedureId, credential: { vc } }));
     jest.spyOn(svc, 'resolveSchema').mockReturnValue({ schema: {}, vcForEvaluation: vc });
     jest.spyOn(svc, 'evaluateSchemaValues').mockReturnValue({});
     jest.spyOn(svc, 'setViewModels').mockImplementation(() => {});
@@ -506,11 +515,11 @@ describe('after a revocation', () => {
 
   it('flags a failed second read like any other failed request', () => {
     const svc = loadProcedure('issuance-1');
-    svc.loadCredentialDetails.mockReturnValue(throwError(() => new Error('500')));
+    svc.loadCredentialDetails.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500, error: { type: 'internal_error' } })));
 
     mockCredentialActionsService.credentialRevoked$.next('issuance-1');
 
-    expect(svc.loadError$()).toBe('request');
+    expect(svc.loadError$()?.key).toBe('credentialManagement.messages.detail.internalError');
   });
 
   it('stops listening once the service is destroyed', () => {
@@ -547,13 +556,49 @@ describe('Load models', () => {
     expect(svc.loadError$()).toBeUndefined();
   });
 
-  it('flags a failed request instead of throwing', () => {
+  it('keeps the panel open with the message of the detail when the read fails (AC-14, ES-07)', () => {
     const svc: any = service;
-    jest.spyOn(svc, 'loadCredentialDetails').mockReturnValue(throwError(() => new Error('404')));
+    jest.spyOn(svc, 'loadCredentialDetails').mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 404, error: { type: 'issuance_not_found', detail: 'for integrators' } }))
+    );
 
     svc.loadCredentialModels();
 
-    expect(svc.loadError$()).toBe('request');
+    expect(svc.loadError$()).toEqual(expect.objectContaining({ key: 'credentialManagement.messages.detail.internalError' }));
+    expect(JSON.stringify(svc.loadError$())).not.toContain('integrators');
+  });
+
+  it('says the session expired and signs in again after a moment (AC-16)', () => {
+    jest.useFakeTimers();
+    try {
+      const svc: any = service;
+      jest.spyOn(svc, 'loadCredentialDetails').mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 401, error: { type: 'authentication_error' } }))
+      );
+
+      svc.loadCredentialModels();
+
+      expect(svc.loadError$().key).toBe('credentialManagement.messages.sessionExpired');
+      expect(mockAuthService.login).not.toHaveBeenCalled();
+      jest.advanceTimersByTime(3000);
+      expect(mockAuthService.login).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('clears a previous error once the detail loads', () => {
+    const svc: any = service;
+    svc.loadError$.set({ key: 'x' });
+    const vc = { foo: 'bar' };
+    jest.spyOn(svc, 'loadCredentialDetails').mockReturnValue(of({ credential: { vc } }));
+    jest.spyOn(svc, 'resolveSchema').mockReturnValue({ schema: {}, vcForEvaluation: vc });
+    jest.spyOn(svc, 'evaluateSchemaValues').mockReturnValue({});
+    jest.spyOn(svc, 'setViewModels').mockImplementation(() => {});
+
+    svc.loadCredentialModels();
+
+    expect(svc.loadError$()).toBeUndefined();
   });
 
   it('flags a procedure carrying no credential instead of throwing', () => {
@@ -855,27 +900,27 @@ describe('extendFields', () => {
     });
 
     it('returns true for terminal status WITHDRAWN', () => {
-      service.credentialProcedureDetails$.set({ lifeCycleStatus: 'WITHDRAWN', credential: { vc: { credentialStatus: {} } } } as any);
+      service.credentialProcedureDetails$.set({ life_cycle_status: 'WITHDRAWN', credential: { vc: { credentialStatus: {} } } } as any);
       expect(service.showArchiveCredentialButton$()).toBe(true);
     });
 
     it('returns true for terminal status REVOKED', () => {
-      service.credentialProcedureDetails$.set({ lifeCycleStatus: 'REVOKED', credential: { vc: { credentialStatus: {} } } } as any);
+      service.credentialProcedureDetails$.set({ life_cycle_status: 'REVOKED', credential: { vc: { credentialStatus: {} } } } as any);
       expect(service.showArchiveCredentialButton$()).toBe(true);
     });
 
     it('returns true for terminal status EXPIRED', () => {
-      service.credentialProcedureDetails$.set({ lifeCycleStatus: 'EXPIRED', credential: { vc: { credentialStatus: {} } } } as any);
+      service.credentialProcedureDetails$.set({ life_cycle_status: 'EXPIRED', credential: { vc: { credentialStatus: {} } } } as any);
       expect(service.showArchiveCredentialButton$()).toBe(true);
     });
 
     it('returns false for non-terminal status VALID', () => {
-      service.credentialProcedureDetails$.set({ lifeCycleStatus: 'VALID', credential: { vc: { credentialStatus: {} } } } as any);
+      service.credentialProcedureDetails$.set({ life_cycle_status: 'VALID', credential: { vc: { credentialStatus: {} } } } as any);
       expect(service.showArchiveCredentialButton$()).toBe(false);
     });
 
     it('returns false for non-terminal status DRAFT', () => {
-      service.credentialProcedureDetails$.set({ lifeCycleStatus: 'DRAFT', credential: { vc: { credentialStatus: {} } } } as any);
+      service.credentialProcedureDetails$.set({ life_cycle_status: 'DRAFT', credential: { vc: { credentialStatus: {} } } } as any);
       expect(service.showArchiveCredentialButton$()).toBe(false);
     });
 
@@ -888,7 +933,7 @@ describe('extendFields', () => {
         providers: [
           CredentialDetailsService,
           FormBuilder,
-          { provide: CredentialProcedureService, useValue: mockCredentialProcedureService },
+          { provide: IssuanceQueryService, useValue: mockIssuanceQueryService },
           { provide: CredentialActionsService, useValue: mockCredentialActionsService },
           { provide: CredentialIssuerMetadataService, useValue: mockMetadataService },
           { provide: DialogWrapperService, useValue: mockDialogWrapperService },
@@ -897,7 +942,7 @@ describe('extendFields', () => {
         ],
       });
       const readOnlyService = TestBed.inject(CredentialDetailsService);
-      readOnlyService.credentialProcedureDetails$.set({ lifeCycleStatus: 'WITHDRAWN', credential: { vc: { credentialStatus: {} } } } as any);
+      readOnlyService.credentialProcedureDetails$.set({ life_cycle_status: 'WITHDRAWN', credential: { vc: { credentialStatus: {} } } } as any);
       expect(readOnlyService.showArchiveCredentialButton$()).toBe(false);
     });
   });
@@ -915,14 +960,14 @@ describe('extendFields', () => {
     });
 
     it('should open error dialog and NOT call actionsService when status is not terminal (VALID)', () => {
-      service.credentialProcedureDetails$.set({ lifeCycleStatus: 'VALID', credential: { vc: { credentialStatus: {} } } } as any);
+      service.credentialProcedureDetails$.set({ life_cycle_status: 'VALID', credential: { vc: { credentialStatus: {} } } } as any);
       service.openArchiveCredentialDialog();
       expect(mockDialogWrapperService.openErrorInfoDialog).toHaveBeenCalled();
       expect(mockCredentialActionsService.openArchiveCredentialDialog).not.toHaveBeenCalled();
     });
 
     it('should open error dialog and NOT call actionsService when status is DRAFT', () => {
-      service.credentialProcedureDetails$.set({ lifeCycleStatus: 'DRAFT', credential: { vc: { credentialStatus: {} } } } as any);
+      service.credentialProcedureDetails$.set({ life_cycle_status: 'DRAFT', credential: { vc: { credentialStatus: {} } } } as any);
       service.openArchiveCredentialDialog();
       expect(mockDialogWrapperService.openErrorInfoDialog).toHaveBeenCalled();
       expect(mockCredentialActionsService.openArchiveCredentialDialog).not.toHaveBeenCalled();
@@ -930,29 +975,146 @@ describe('extendFields', () => {
 
     it('should open error dialog when procedureId is empty even with terminal status', () => {
       service.procedureId$.set('');
-      service.credentialProcedureDetails$.set({ lifeCycleStatus: 'WITHDRAWN', credential: { vc: { credentialStatus: {} } } } as any);
+      service.credentialProcedureDetails$.set({ life_cycle_status: 'WITHDRAWN', credential: { vc: { credentialStatus: {} } } } as any);
       service.openArchiveCredentialDialog();
       expect(mockDialogWrapperService.openErrorInfoDialog).toHaveBeenCalled();
       expect(mockCredentialActionsService.openArchiveCredentialDialog).not.toHaveBeenCalled();
     });
 
     it('should call actionsService.openArchiveCredentialDialog with procedureId for WITHDRAWN status', () => {
-      service.credentialProcedureDetails$.set({ lifeCycleStatus: 'WITHDRAWN', credential: { vc: { credentialStatus: {} } } } as any);
+      service.credentialProcedureDetails$.set({ life_cycle_status: 'WITHDRAWN', credential: { vc: { credentialStatus: {} } } } as any);
       service.openArchiveCredentialDialog();
       expect(mockCredentialActionsService.openArchiveCredentialDialog).toHaveBeenCalledWith('proc-archive-001');
       expect(mockDialogWrapperService.openErrorInfoDialog).not.toHaveBeenCalled();
     });
 
     it('should call actionsService.openArchiveCredentialDialog with procedureId for REVOKED status', () => {
-      service.credentialProcedureDetails$.set({ lifeCycleStatus: 'REVOKED', credential: { vc: { credentialStatus: {} } } } as any);
+      service.credentialProcedureDetails$.set({ life_cycle_status: 'REVOKED', credential: { vc: { credentialStatus: {} } } } as any);
       service.openArchiveCredentialDialog();
       expect(mockCredentialActionsService.openArchiveCredentialDialog).toHaveBeenCalledWith('proc-archive-001');
     });
 
     it('should call actionsService.openArchiveCredentialDialog with procedureId for EXPIRED status', () => {
-      service.credentialProcedureDetails$.set({ lifeCycleStatus: 'EXPIRED', credential: { vc: { credentialStatus: {} } } } as any);
+      service.credentialProcedureDetails$.set({ life_cycle_status: 'EXPIRED', credential: { vc: { credentialStatus: {} } } } as any);
       service.openArchiveCredentialDialog();
       expect(mockCredentialActionsService.openArchiveCredentialDialog).toHaveBeenCalledWith('proc-archive-001');
+    });
+  });
+
+  describe('reading the detail from the query API', () => {
+    const detail = {
+      id: 'issuance-1',
+      organization_identifier: 'VATES-B00000000',
+      credential_configuration_id: 'doctor.sd.1',
+      life_cycle_status: 'VALID',
+      subject: 'María García López',
+      email: 'maria@red-logistica.example',
+      created: '2026-10-01T09:10:02Z',
+      updated: '2026-10-01T09:12:44Z',
+    };
+
+    it('asks the detail of its process and keeps the process data of the contract', done => {
+      mockIssuanceQueryService.detail.mockReturnValue(of({ ...detail, credential: { vct: 'doctor.sd.1', givenName: 'María' } }));
+      service.setProcedureId('issuance-1');
+
+      (service as any).loadCredentialDetails().subscribe((loaded: any) => {
+        expect(mockIssuanceQueryService.detail).toHaveBeenCalledWith('issuance-1');
+        expect(loaded.id).toBe('issuance-1');
+        expect(loaded.life_cycle_status).toBe('VALID');
+        expect(loaded.subject).toBe('María García López');
+        expect(loaded.rawVc).toEqual({ vct: 'doctor.sd.1', givenName: 'María' });
+        expect(loaded.credential.vc).toBeDefined();
+        done();
+      });
+    });
+
+    it('unwraps a legacy JWT payload that keeps the credential in vc', done => {
+      const vc = { type: ['VerifiableCredential', 'LEARCredentialEmployee'], credentialSubject: {} };
+      mockIssuanceQueryService.detail.mockReturnValue(of({ ...detail, credential: { vc } }));
+
+      (service as any).loadCredentialDetails().subscribe((loaded: any) => {
+        expect(loaded.rawVc).toEqual(vc);
+        done();
+      });
+    });
+  });
+
+  describe('withdraw and archive keep the panel open (AD-5)', () => {
+    const outcome = (accepted: boolean, key: string, refreshDetail: boolean, sessionExpired = false): IssuanceActionOutcome => ({
+      action: 'withdraw',
+      accepted,
+      message: { key, refreshDetail, sessionExpired, noResults: false },
+    });
+
+    let reload: jest.SpyInstance;
+
+    beforeEach(() => {
+      service.procedureId$.set('issuance-1');
+      service.credentialProcedureDetails$.set({ id: 'issuance-1', life_cycle_status: 'DRAFT', credential: { vc: {} } } as any);
+      reload = jest.spyOn(service, 'loadCredentialModels').mockImplementation(() => undefined);
+    });
+
+    it('shows the success message and reads the detail again when the API accepts (AC-09)', () => {
+      mockCredentialActionsService.openWithdrawCredentialDialog.mockReturnValue(of(outcome(true, 'credentialManagement.messages.actions.withdrawn', true)));
+
+      service.openWithdrawCredentialDialog();
+
+      expect(mockCredentialActionsService.openWithdrawCredentialDialog).toHaveBeenCalledWith('issuance-1');
+      expect(service.actionNotice$()).toEqual({ key: 'credentialManagement.messages.actions.withdrawn', kind: 'success' });
+      expect(reload).toHaveBeenCalledTimes(1);
+      expect(service.changedByAction$()).toBe(true);
+    });
+
+    it('shows "already done" and reads the detail again (AC-10)', () => {
+      service.credentialProcedureDetails$.set({ id: 'issuance-1', life_cycle_status: 'EXPIRED', credential: { vc: {} } } as any);
+      mockCredentialActionsService.openArchiveCredentialDialog.mockReturnValue(of(outcome(false, 'credentialManagement.messages.actions.alreadyDone', true)));
+
+      service.openArchiveCredentialDialog();
+
+      expect(service.actionNotice$()).toEqual({ key: 'credentialManagement.messages.actions.alreadyDone', kind: 'error' });
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the rejection and keeps the state as it was (AC-11, ES-02)', () => {
+      mockCredentialActionsService.openWithdrawCredentialDialog.mockReturnValue(of(outcome(false, 'credentialManagement.messages.actions.forbidden', false)));
+
+      service.openWithdrawCredentialDialog();
+
+      expect(service.actionNotice$()).toEqual({ key: 'credentialManagement.messages.actions.forbidden', kind: 'error' });
+      expect(reload).not.toHaveBeenCalled();
+      expect(service.changedByAction$()).toBe(false);
+      expect(service.lifeCycleStatus$()).toBe('DRAFT');
+    });
+
+    it('signs in again after a moment when the session expired', () => {
+      jest.useFakeTimers();
+      try {
+        mockCredentialActionsService.openWithdrawCredentialDialog.mockReturnValue(of(outcome(false, 'credentialManagement.messages.sessionExpired', false, true)));
+
+        service.openWithdrawCredentialDialog();
+        jest.advanceTimersByTime(3000);
+
+        expect(mockAuthService.login).toHaveBeenCalledTimes(1);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('says nothing when the person cancels', () => {
+      service.openWithdrawCredentialDialog();
+
+      expect(service.actionNotice$()).toBeNull();
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('offers no action in the archived view, whatever the state (AC-12)', () => {
+      service.readOnlyView$.set(true);
+      service.credentialProcedureDetails$.set({ id: 'issuance-1', life_cycle_status: 'VALID', credential: { vc: {} } } as any);
+      expect(service.showRevokeCredentialButton$()).toBe(false);
+      service.credentialProcedureDetails$.set({ id: 'issuance-1', life_cycle_status: 'DRAFT', credential: { vc: {} } } as any);
+      expect(service.showWithdrawCredentialButton$()).toBe(false);
+      service.credentialProcedureDetails$.set({ id: 'issuance-1', life_cycle_status: 'EXPIRED', credential: { vc: {} } } as any);
+      expect(service.showArchiveCredentialButton$()).toBe(false);
     });
   });
 

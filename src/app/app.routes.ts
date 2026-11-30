@@ -37,7 +37,6 @@ export const routes: Routes = [
         redirectTo: ({ params }) =>
           inject(Router).createUrlTree(['/organization/credentials'], { queryParams: { id: params['id'] } }),
       },
-      { path: 'archived', redirectTo: '' },
       {
         path: 'create',
         loadChildren: () => import('./features/credential-issuance/credential-issuance.routes').then(m => m.default)

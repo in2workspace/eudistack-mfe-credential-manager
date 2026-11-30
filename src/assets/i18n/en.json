@@ -111,6 +111,17 @@
     "email": "Email"
   },
   "credentialDetails": {
+    "process": {
+      "title": "Process",
+      "subject": "Subject",
+      "email": "Email",
+      "organization": "Organization",
+      "delivery": "Delivery",
+      "validity": "Validity",
+      "created": "Created",
+      "createdBy": "{{date}} by {{actor}}",
+      "updated": "Last change"
+    },
     "revokedOn": "Revoked on",
     "dateAtTime": "{{date}} at {{time}}",
     "loadError": "This credential could not be loaded.",
@@ -212,22 +223,14 @@
       "generic": "The attestation could not be revoked. Nothing has been changed."
     },
     "withdrawCredentialConfirm": {
-      "title": "Withdraw credential?",
-      "message": "This action cannot be undone.",
-      "confirm": "Yes, withdraw"
-    },
-    "withdrawCredentialSuccess": {
-      "title": "Credential withdrawn",
-      "message": "The credential was withdrawn successfully."
+      "title": "Withdraw this process?",
+      "message": "The offer will stop working and the person will not be able to obtain the attestation. This cannot be undone.",
+      "confirm": "Withdraw"
     },
     "archiveCredentialConfirm": {
-      "title": "Archive credential?",
-      "message": "This action cannot be undone.",
-      "confirm": "Yes, archive"
-    },
-    "archiveCredentialSuccess": {
-      "title": "Credential archived",
-      "message": "The credential was archived successfully."
+      "title": "Archive this process?",
+      "message": "The process will move to Archived. This cannot be undone.",
+      "confirm": "Archive"
     }
   },
   "credentialOffer": {
@@ -259,6 +262,11 @@
     }
   },
   "credentialManagement": {
+    "tabs": {
+      "label": "Attestation views",
+      "main": "Attestations",
+      "archived": "Archived"
+    },
     "statusLabel": {
       "DRAFT": "Draft",
       "ISSUED": "Issued",

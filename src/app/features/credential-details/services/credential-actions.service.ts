@@ -1,9 +1,8 @@
 import { DialogComponent } from 'src/app/shared/components/dialog/dialog-component/dialog.component';
 import { inject, Injectable } from '@angular/core';
-import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { MatDialog } from '@angular/material/dialog';
-import { Observable, switchMap, from, EMPTY, Subject, take, filter } from 'rxjs';
+import { catchError, filter, map, Observable, of, ReplaySubject, Subject, take, tap } from 'rxjs';
 import { CredentialProcedureService } from 'src/app/core/services/credential-procedure.service';
 import { DialogWrapperService } from 'src/app/shared/components/dialog/dialog-wrapper/dialog-wrapper.service';
 import { DialogData } from 'src/app/shared/components/dialog/dialog-data';
@@ -12,9 +11,30 @@ import {
   RevokeCredentialDialogData,
   RevokeCredentialDialogResult
 } from '../components/revoke-credential-dialog/revoke-credential-dialog.component';
+import {
+  IssuanceAction,
+  IssuanceMessage,
+  issuanceActionSuccessKey,
+  toIssuanceMessage,
+} from 'src/app/features/credential-management/helpers/issuance-query-error.helpers';
 
 /** Panel class of the confirmation and success dialogs below (see styles/ng-material/_dialog.scss). */
 const ACTION_DIALOG_STYLE = 'credential-action-dialog';
+
+/** How a confirmed withdraw or archive ended. Nothing is emitted when the person cancels. */
+export interface IssuanceActionOutcome {
+  action: IssuanceAction;
+  /** The API accepted the action (204). */
+  accepted: boolean;
+  /** What the panel says: the success message of §5, or the translated rejection. */
+  message: IssuanceMessage;
+}
+
+/** The i18n keys of the confirmation dialog of each action (wireframes, «Confirmar»). */
+const CONFIRMATION_KEYS: Record<IssuanceAction, string> = {
+  withdraw: 'credentialDetails.withdrawCredentialConfirm',
+  archive: 'credentialDetails.archiveCredentialConfirm',
+};
 
 @Injectable({
   providedIn: 'root'
@@ -22,24 +42,28 @@ const ACTION_DIALOG_STYLE = 'credential-action-dialog';
 export class CredentialActionsService {
 
   /**
-   * Emits once a revoke / withdraw / archive action has actually hit the
-   * backend (for withdraw and archive, once the user dismissed the success dialog). Consumers that
-   * stay mounted across the action — the list behind the credential-details drawer — use
-   * it to refresh; withdraw and archive also navigate to the list, which remounts it.
+   * Emits once a revocation has actually hit the backend. Consumers that stay mounted across it — the list
+   * behind the credential-details drawer — use it to refresh.
    */
   public readonly actionCompleted$ = new Subject<void>();
 
   /**
    * Emits the issuance id once its revocation was accepted, or the API said it was already revoked.
-   * Unlike withdraw and archive, a revocation leaves the drawer open, so the one that shows that
-   * attestation reads its detail again to show it as Revoked.
+   * A revocation leaves the drawer open, so the one that shows that attestation reads its detail again to
+   * show it as Revoked.
    */
   public readonly credentialRevoked$ = new Subject<string>();
+
+  /**
+   * Emits the issuance id once a withdraw or archive may have changed the process: accepted, or rejected
+   * because it had already changed (design EUD-303 AD-5). The list asks its first page again when the panel
+   * closes.
+   */
+  public readonly issuanceChanged$ = new Subject<string>();
 
   private readonly credentialProcedureService = inject(CredentialProcedureService);
   private readonly dialog = inject(DialogWrapperService);
   private readonly matDialog = inject(MatDialog);
-  private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
 
   // REVOKE CREDENTIAL
@@ -66,86 +90,59 @@ export class CredentialActionsService {
       });
   }
 
-  // WITHDRAW CREDENTIAL
+  // WITHDRAW AND ARCHIVE (PRD EUD-303 FR-07 to FR-10)
 
-  public openWithdrawCredentialDialog(procedureId: string): void {
+  /** Asks for confirmation and withdraws the process. Emits how it ended once, or completes empty when cancelled. */
+  public openWithdrawCredentialDialog(issuanceId: string): Observable<IssuanceActionOutcome> {
+    return this.confirmAndRun('withdraw', issuanceId, () => this.credentialProcedureService.withdrawCredential(issuanceId));
+  }
 
+  /** Asks for confirmation and archives the process. Emits how it ended once, or completes empty when cancelled. */
+  public openArchiveCredentialDialog(issuanceId: string): Observable<IssuanceActionOutcome> {
+    return this.confirmAndRun('archive', issuanceId, () => this.credentialProcedureService.archiveCredential(issuanceId));
+  }
+
+  /**
+   * Opens the confirmation dialog and, once confirmed, sends the action. The dialog accepts the confirmation
+   * once and cannot be closed while the action runs (FR-09). Accepted or not, the dialog then closes and the
+   * outcome goes to the panel, which shows its message (FR-10): the error is turned into an outcome here, so
+   * the dialog never stays without a way out.
+   */
+  private confirmAndRun(action: IssuanceAction, issuanceId: string, send: () => Observable<void>): Observable<IssuanceActionOutcome> {
+    const outcome$ = new ReplaySubject<IssuanceActionOutcome>(1);
+    const keys = CONFIRMATION_KEYS[action];
     const dialogData: DialogData = {
-      title: this.translate.instant("credentialDetails.withdrawCredentialConfirm.title"),
-      message: this.translate.instant("credentialDetails.withdrawCredentialConfirm.message"),
-      confirmationLabel: this.translate.instant("credentialDetails.withdrawCredentialConfirm.confirm"),
+      title: this.translate.instant(`${keys}.title`),
+      message: this.translate.instant(`${keys}.message`),
+      confirmationLabel: this.translate.instant(`${keys}.confirm`),
       style: ACTION_DIALOG_STYLE,
       confirmationType: 'async',
       status: 'default'
     };
 
-    const withdrawCredentialAfterConfirm = (): Observable<boolean> => {
-      return this.withdrawCredential(procedureId);
-    }
-
-    this.dialog.openDialogWithCallback(DialogComponent, dialogData, withdrawCredentialAfterConfirm);
-  }
-
-  //ARCHIVE CREDENTIAL
-
-  public openArchiveCredentialDialog(procedureId: string): void {
-
-    const dialogData: DialogData = {
-      title: this.translate.instant("credentialDetails.archiveCredentialConfirm.title"),
-      message: this.translate.instant("credentialDetails.archiveCredentialConfirm.message"),
-      confirmationLabel: this.translate.instant("credentialDetails.archiveCredentialConfirm.confirm"),
-      style: ACTION_DIALOG_STYLE,
-      confirmationType: 'async',
-      status: 'default'
-    };
-
-    const archiveCredentialAfterConfirm = (): Observable<boolean> => {
-      return this.archiveCredential(procedureId);
-    }
-
-    this.dialog.openDialogWithCallback(DialogComponent, dialogData, archiveCredentialAfterConfirm);
-  }
-
-  //executes backend callback by CREDENTIAL ID
-  private executeCredentialBackendAction(
-    id: string,
-    action: (id: string) => Observable<void>,
-    titleKey: string,
-    messageKey: string
-  ): Observable<boolean> {
-
-    return action(id).pipe(
-      switchMap(() => {
-        const dialogData: DialogData = {
-          title: this.translate.instant(titleKey),
-          message: this.translate.instant(messageKey),
-          style: ACTION_DIALOG_STYLE,
-          confirmationType: 'none',
-          status: 'default'
-        };
-
-        const dialogRef = this.dialog.openDialog(DialogComponent, dialogData);
-        return dialogRef.afterClosed();
-      }),
-      switchMap(()  => {
-        this.actionCompleted$.next();
-        return from(this.router.navigate(['/organization/credentials']));
+    const run = (): Observable<IssuanceActionOutcome> => send().pipe(
+      map((): IssuanceActionOutcome => ({
+        action,
+        accepted: true,
+        message: { key: issuanceActionSuccessKey(action), sessionExpired: false, refreshDetail: true, noResults: false },
+      })),
+      catchError(error => of<IssuanceActionOutcome>({ action, accepted: false, message: toIssuanceMessage(action, error) })),
+      take(1),
+      tap(outcome => {
+        if (outcome.message.refreshDetail) {
+          this.issuanceChanged$.next(issuanceId);
+        }
+        outcome$.next(outcome);
       })
     );
-  }
 
-  private executeActionByProcedureId(
-    procedureId: string,
-    action: (id: string) => Observable<void>,
-    titleKey: string,
-    messageKey: string
-  ): Observable<boolean> {
-    if (!procedureId) {
-      console.error('No procedure id.');
-      return EMPTY;
-    }
+    this.dialog
+      .openDialogWithCallback(DialogComponent, dialogData, run)
+      .afterClosed()
+      .pipe(take(1))
+      .subscribe(() => outcome$.complete());
 
-    return this.executeCredentialBackendAction(procedureId, action, titleKey, messageKey);
+    return outcome$.asObservable();
   }
 
   private showRevocationResult(result: RevokeCredentialDialogResult): void {
@@ -160,23 +157,5 @@ export class CredentialActionsService {
       status: 'default'
     };
     this.dialog.openDialog(DialogComponent, dialogData);
-  }
-
-  private withdrawCredential(procedureId: string): Observable<boolean> {
-    return this.executeActionByProcedureId(
-      procedureId,
-      (procedureId) => this.credentialProcedureService.withdrawCredential(procedureId),
-      "credentialDetails.withdrawCredentialSuccess.title",
-      "credentialDetails.withdrawCredentialSuccess.message"
-    );
-  }
-
-  private archiveCredential(procedureId: string): Observable<boolean> {
-    return this.executeActionByProcedureId(
-      procedureId,
-      (procedureId) => this.credentialProcedureService.archiveCredential(procedureId),
-      "credentialDetails.archiveCredentialSuccess.title",
-      "credentialDetails.archiveCredentialSuccess.message"
-    );
   }
 }
