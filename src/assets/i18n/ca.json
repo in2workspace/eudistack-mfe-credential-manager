@@ -110,33 +110,24 @@
     "email": "Correu electrònic"
   },
   "credentialDetails": {
+    "process": {
+      "title": "Procés",
+      "subject": "Subjecte",
+      "email": "Correu",
+      "organization": "Organització",
+      "delivery": "Lliurament",
+      "validity": "Vigència",
+      "created": "Creat",
+      "createdBy": "{{date}} per {{actor}}",
+      "updated": "Últim canvi"
+    },
     "revokedOn": "Revocada el",
     "dateAtTime": "{{date}} a les {{time}}",
     "loadError": "No s'ha pogut carregar la credencial.",
     "issuedBy": "Emesa per {{organization}}",
     "credentialInformation": "Informació de la credencial",
     "format": "Format",
-    "badge": {
-      "DRAFT": "Credencial en esborrany",
-      "PEND_SIGNATURE": "Pendent de signatura",
-      "PEND_DOWNLOAD": "Pendent de descàrrega",
-      "ISSUED": "Credencial emesa",
-      "VALID": "Credencial vàlida",
-      "EXPIRED": "Credencial expirada",
-      "REVOKED": "Credencial revocada",
-      "WITHDRAWN": "Credencial retirada",
-      "ARCHIVED": "Credencial arxivada"
-    },
     "title": "Detalls de la credencial",
-    "DRAFT": "ESBORRANY",
-    "PEND_SIGNATURE": "PER SIGNAR",
-    "WITHDRAWN": "RETIRAT",
-    "VALID": "VÀLID",
-    "REVOKED": "REVOCAT",
-    "EXPIRED": "EXPIRAT",
-    "ARCHIVED": "ARXIVAT",
-    "PEND_DOWNLOAD": "PER DESCARREGAR",
-    "ISSUED": "EMÈS",
     "type" : "tipus",
     "status": "estatus",
     "email": "correu electrònic",
@@ -211,22 +202,14 @@
       "generic": "No s'ha pogut revocar l'atestació. No s'ha canviat res."
     },
     "withdrawCredentialConfirm": {
-      "title": "Vols retirar la credencial?",
-      "message": "Aquesta acció no es pot desfer.",
-      "confirm": "Sí, retira-la"
-    },
-    "withdrawCredentialSuccess": {
-      "title": "Credencial retirada",
-      "message": "La credencial ha estat retirada correctament."
+      "title": "Retirar aquest procés?",
+      "message": "L'oferta deixarà de funcionar i la persona no podrà obtenir l'atestació. No es pot desfer.",
+      "confirm": "Retirar"
     },
     "archiveCredentialConfirm": {
-      "title": "Vols arxivar la credencial?",
-      "message": "Aquesta acció no es pot desfer.",
-      "confirm": "Sí, arxiva-la"
-    },
-    "archiveCredentialSuccess": {
-      "title": "Credencial arxivada",
-      "message": "La credencial ha estat arxivada correctament."
+      "title": "Arxivar aquest procés?",
+      "message": "El procés passarà a Arxivades. No es pot desfer.",
+      "confirm": "Arxivar"
     }
   },
   "credentialOffer": {
@@ -258,32 +241,109 @@
     }
   },
   "credentialManagement": {
+    "tabs": {
+      "label": "Vistes d'atestacions",
+      "main": "Atestacions",
+      "archived": "Arxivades"
+    },
+    "statusLabel": {
+      "DRAFT": "Esborrany",
+      "ISSUED": "Emesa",
+      "VALID": "Vàlida",
+      "REVOKED": "Revocada",
+      "EXPIRED": "Caducada",
+      "WITHDRAWN": "Retirada",
+      "ARCHIVED": "Arxivada",
+      "unknown": "Desconegut"
+    },
+    "columns": {
+      "entry": "Entrada",
+      "subject": "Subjecte",
+      "status": "Estat",
+      "delivery": "Lliurament",
+      "validity": "Vigència",
+      "created": "Creat",
+      "organization": "Organització",
+      "tenant": "Tenant",
+      "action": "Acció"
+    },
+    "delivery": {
+      "email": "Correu",
+      "ui": "QR",
+      "direct": "Directa"
+    },
+    "listFilters": {
+      "tenant": "Tenant",
+      "allTenants": "Tots",
+      "clearTenant": "Treure el filtre de tenant",
+      "status": "Estat",
+      "statusDefault": "Estat: tots menys Retirada",
+      "entry": "Entrada",
+      "allEntries": "Totes"
+    },
+    "messages": {
+      "list": {
+        "internalError": "No s'ha pogut carregar el llistat. Torna-ho a provar d'aquí a uns minuts."
+      },
+      "search": {
+        "internalError": "No s'ha pogut fer la cerca. Torna-ho a provar d'aquí a uns minuts.",
+        "unknownIdentifierType": "No hi ha resultats: cap entrada del catàleg permet cercar per aquest identificador. Pots filtrar per entrada del catàleg o per estat.",
+        "rateLimited": "Has fet moltes cerques seguides. Espera un minut i torna-ho a provar.",
+        "invalidRequest": "No s'ha pogut fer la cerca. Revisa el que has escrit.",
+        "noMatchIdentifier": "Cap atestació coincideix amb aquest identificador. Només hi apareixen les de les entrades del catàleg que permeten cercar-hi.",
+        "noMatchName": "Cap atestació coincideix amb aquest nom."
+      },
+      "detail": {
+        "internalError": "No s'ha pogut carregar el detall. Torna-ho a provar d'aquí a uns minuts."
+      },
+      "actions": {
+        "withdrawn": "El procés ha quedat retirat. L'oferta ja no es pot fer servir.",
+        "archived": "El procés ha quedat arxivat. El trobaràs a Arxivades.",
+        "alreadyDone": "Aquest procés ja estava retirat o arxivat. El detall s'actualitza.",
+        "notAllowed": "Aquest procés ja no admet aquesta acció. El detall s'actualitza.",
+        "forbidden": "No pots fer aquesta acció sobre aquest procés.",
+        "retryLater": "No s'ha pogut completar ara. Torna-ho a provar d'aquí a uns minuts.",
+        "generic": "No s'ha pogut completar l'acció. No s'ha canviat res."
+      },
+      "sessionExpired": "La teva sessió ha caducat. Torna a iniciar sessió.",
+      "signIn": "Inicia la sessió"
+    },
+    "listState": {
+      "none": "Encara no hi ha atestacions emeses.",
+      "noFilterMatches": "No hi ha atestacions amb aquests filtres.",
+      "clearFilters": "Treure filtres",
+      "noArchived": "No hi ha atestacions arxivades.",
+      "retry": "Torna-ho a provar",
+      "loadMore": "Carregar-ne més"
+    },
+    "issuanceSearch": {
+      "by": "Cercar per",
+      "byIdentifier": "Identificador",
+      "byName": "Nom",
+      "identifierType": "Tipus",
+      "identifier": "Identificador",
+      "name": "Nom de la persona",
+      "submit": "Cercar",
+      "clear": "Treure la cerca",
+      "missingOne": "Escriu almenys 3 caràcters: en falta 1.",
+      "missingMany": "Escriu almenys 3 caràcters: en falten {{count}}."
+    },
     "title": "Credencials emeses",
     "button": "Afegir credencials",
     "status": "Estatus",
-    "tenant": "Tenant",
-    "organizationId": "ID de l’organització",
     "organizationIdentifier": "ID d'Organització",
     "filter-by-org": "Filtra per org.",
     "subject": "Subjecte",
-    "credentialType": "Tipus",
     "typeFamily": {
       "employee": "Empleat",
       "machine": "Màquina",
       "label": "Etiqueta"
     },
-    "issuedOn": "Emesa el",
-    "expiresOn": "Expira el",
-    "updated": "Actualitzat",
-    "action": "Acció",
     "viewDetails": "Veure detalls",
     "viewDetailsOf": "Veure detalls de {{subject}}",
     "cancel": "Cancel·lar",
     "create" : "Crear Credencial",
     "buttonAdmin": "Nova Credencial (en nom de)",
-    "search": "Buscar per",
-    "searchLabelSubject": "subjecte",
-    "searchPlaceholderSubject": "Joan Garcia",
     "searchPlaceholderOrgID": "VATES-000000",
       "paginator": {
       "items-per-page": "Ítems per pàg.",
@@ -669,20 +729,5 @@
     "credentialType": "Tipus de credencial",
     "credentialStatus": "Estat de la credencial",
     "resultsCount": "{{count}} resultats"
-  },
-  "pagination": {
-    "back": "Enrere",
-    "next": "Següent",
-    "resultsPerPage": "Resultats per pàgina",
-    "label": "Paginació",
-    "page": "Pàgina {{page}}"
-  },
-  "sort": {
-    "label": "Ordenar per:",
-    "recentlyAdded": "Afegides recentment",
-    "oldestAdded": "Afegides fa més temps",
-    "subjectAsc": "Subjecte (A-Z)",
-    "subjectDesc": "Subjecte (Z-A)",
-    "custom": "Personalitzat"
   }
 }

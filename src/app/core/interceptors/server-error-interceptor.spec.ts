@@ -307,7 +307,7 @@ it('should handle errors silently for IAM endpoint and rethrow error', done => {
 
     // The segment boundaries matter: an API path that merely contains the word is not an asset.
     it.each([
-      ['/api/v1/issuances', 'an API path'],
+      ['/api/v1/organizations', 'an API path'],
       ['/admin/v1/credential-assets', 'a path ending in the word'],
     ])('should still show the dialog for %s (%s)', url => {
       const httpErrorResponse = new HttpErrorResponse({ status: 404, statusText: 'Not Found', url });
@@ -364,6 +364,59 @@ it('should handle errors silently for IAM endpoint and rethrow error', done => {
     });
   });
 
+  // EUD-376: the attestation section reads the attestation catalogue only for its search identifiers and
+  // degrades without them (design EUD-303 AD-7), so a failed read never opens a dialog.
+  describe('attestation catalogue read', () => {
+    const url = `https://sandbox.dev.eudistack.net/issuer${API_PATH.ATTESTATION_CATALOG}`;
+
+    beforeEach(() => {
+      jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    });
+
+    it.each([
+      ['a fully qualified URL', url],
+      ['a relative URL', `issuer${API_PATH.ATTESTATION_CATALOG}`],
+    ])('rethrows a failed GET without a dialog for %s', (_label, requestUrl) => {
+      const httpErrorResponse = new HttpErrorResponse({ status: 500, statusText: 'Server Error', url: requestUrl });
+      httpHandler.handle.mockReturnValue(throwError(() => httpErrorResponse));
+
+      let seen: HttpErrorResponse | undefined;
+      interceptor.intercept({ url: requestUrl, method: 'GET' } as HttpRequest<any>, httpHandler).subscribe({
+        next: () => fail('expected an error, not a response'),
+        error: (err: HttpErrorResponse) => (seen = err),
+      });
+
+      expect(seen?.status).toBe(500);
+      expect(dialogServiceSpy.openErrorInfoDialog).not.toHaveBeenCalled();
+    });
+
+    it('logs only the status and the problem type of a failed read, never the answer (SEC-23)', () => {
+      const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+      const httpErrorResponse = new HttpErrorResponse({
+        status: 500, statusText: 'Server Error', url, error: { type: 'internal_error', detail: 'catalogue of tenant sandbox unreadable' },
+      });
+      httpHandler.handle.mockReturnValue(throwError(() => httpErrorResponse));
+
+      interceptor.intercept({ url, method: 'GET' } as HttpRequest<any>, httpHandler).subscribe({ error: () => undefined });
+
+      expect(consoleError).toHaveBeenCalledWith('Handled silently (query API):', 500, 'internal_error');
+      expect(JSON.stringify(consoleError.mock.calls)).not.toContain('unreadable');
+    });
+
+    it('still shows the dialog for a failed write to the catalogue, which this section never makes', () => {
+      const httpErrorResponse = new HttpErrorResponse({ status: 500, statusText: 'Server Error', url });
+      httpHandler.handle.mockReturnValue(throwError(() => httpErrorResponse));
+      translateServiceSpy.instant.mockReturnValue('error.internal_server');
+
+      interceptor.intercept({ url, method: 'POST' } as HttpRequest<any>, httpHandler).subscribe({
+        next: () => fail('expected an error, not a response'),
+        error: () => undefined,
+      });
+
+      expect(dialogServiceSpy.openErrorInfoDialog).toHaveBeenCalledWith(DialogComponent, 'error.internal_server');
+    });
+  });
+
   // I-03: the issuance submit shows its own business-aware failure dialog
   // (CredentialIssuanceService) -- a generic one on top would hide the reason.
   describe('issuance submit endpoint', () => {
@@ -387,12 +440,71 @@ it('should handle errors silently for IAM endpoint and rethrow error', done => {
       expect(dialogServiceSpy.openErrorInfoDialog).not.toHaveBeenCalled();
     });
 
-    it('should still show the dialog for a failed GET of the issuance list', () => {
-      const httpErrorResponse = new HttpErrorResponse({ status: 500, statusText: 'Server Error', url });
+    // EUD-376: the attestation list shows the message of the query API above the table, with its retry.
+    it('should rethrow a failed GET of the issuance list without a dialog, logging only status and type', () => {
+      const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+      const httpErrorResponse = new HttpErrorResponse({
+        status: 500,
+        statusText: 'Server Error',
+        url,
+        error: { type: 'internal_error', detail: 'María García López' },
+      });
+      httpHandler.handle.mockReturnValue(throwError(() => httpErrorResponse));
+
+      let seen: HttpErrorResponse | undefined;
+      interceptor.intercept({ url, method: 'GET' } as HttpRequest<any>, httpHandler).subscribe({
+        next: () => fail('expected an error, not a response'),
+        error: (err: HttpErrorResponse) => (seen = err),
+      });
+
+      expect(seen?.status).toBe(500);
+      expect(dialogServiceSpy.openErrorInfoDialog).not.toHaveBeenCalled();
+      expect(consoleError).toHaveBeenCalledWith('Handled silently (query API):', 500, 'internal_error');
+      expect(JSON.stringify(consoleError.mock.calls)).not.toContain('María');
+    });
+
+    it('should rethrow a failed search without a dialog, never logging its body', () => {
+      const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+      const searchUrl = `${url}/search`;
+      const httpErrorResponse = new HttpErrorResponse({ status: 429, statusText: 'Too Many Requests', url: searchUrl, error: { type: 'rate_limited' } });
+      httpHandler.handle.mockReturnValue(throwError(() => httpErrorResponse));
+
+      let seen: HttpErrorResponse | undefined;
+      interceptor
+        .intercept({ url: searchUrl, method: 'POST', body: { subject: 'garcia' } } as HttpRequest<any>, httpHandler)
+        .subscribe({ next: () => fail('expected an error, not a response'), error: (err: HttpErrorResponse) => (seen = err) });
+
+      expect(seen?.status).toBe(429);
+      expect(dialogServiceSpy.openErrorInfoDialog).not.toHaveBeenCalled();
+      expect(consoleError).toHaveBeenCalledWith('Handled silently (query API):', 429, 'rate_limited');
+      expect(JSON.stringify(consoleError.mock.calls)).not.toContain('garcia');
+    });
+
+    // EUD-376: the detail panel shows the message of its read and of withdraw and archive itself, and the
+    // confirmation dialog is closed before it (design EUD-303 AD-4, AD-5).
+    it.each(['GET', 'PATCH'])('should rethrow a failed %s of one process without a dialog', method => {
+      jest.spyOn(console, 'error').mockImplementation(() => undefined);
+      const detailUrl = `${url}/3f2b8c1e-0a52-4d0e-9b7a-0a1b2c3d4e5f`;
+      const httpErrorResponse = new HttpErrorResponse({ status: 403, statusText: 'Forbidden', url: detailUrl, error: { type: 'insufficient_permission' } });
+      httpHandler.handle.mockReturnValue(throwError(() => httpErrorResponse));
+
+      let seen: HttpErrorResponse | undefined;
+      interceptor.intercept({ url: detailUrl, method } as HttpRequest<any>, httpHandler).subscribe({
+        next: () => fail('expected an error, not a response'),
+        error: (err: HttpErrorResponse) => (seen = err),
+      });
+
+      expect(seen?.status).toBe(403);
+      expect(dialogServiceSpy.openErrorInfoDialog).not.toHaveBeenCalled();
+    });
+
+    it('should still show the dialog for another call under a process, such as a credential offer of it', () => {
+      const offerUrl = `${url}/3f2b8c1e-0a52-4d0e-9b7a-0a1b2c3d4e5f/offer`;
+      const httpErrorResponse = new HttpErrorResponse({ status: 500, statusText: 'Server Error', url: offerUrl });
       httpHandler.handle.mockReturnValue(throwError(() => httpErrorResponse));
       translateServiceSpy.instant.mockReturnValue('error.internal_server');
 
-      interceptor.intercept({ url, method: 'GET' } as HttpRequest<any>, httpHandler).subscribe({
+      interceptor.intercept({ url: offerUrl, method: 'GET' } as HttpRequest<any>, httpHandler).subscribe({
         next: () => fail('expected an error, not a response'),
         error: () => undefined,
       });
@@ -478,7 +590,7 @@ it('should handle errors silently for IAM endpoint and rethrow error', done => {
     });
 
     it('should still show the dialog for a 410 on an unrelated path', () => {
-      const url = '/issuer/api/v1/issuances';
+      const url = '/issuer/api/v1/organizations';
       const httpErrorResponse = new HttpErrorResponse({ status: 410, statusText: 'Gone', url });
       httpHandler.handle.mockReturnValue(throwError(() => httpErrorResponse));
       translateServiceSpy.instant.mockReturnValue('error.unknown_error');

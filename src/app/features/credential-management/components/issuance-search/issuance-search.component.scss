@@ -1,0 +1,65 @@
+:host {
+  display: block;
+}
+
+.issuance-search {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.search-by {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  .search-by-label {
+    color: var(--text-secondary, #6B7280);
+    font-size: 0.875rem;
+    white-space: nowrap;
+  }
+
+  mat-button-toggle-group {
+    --mat-standard-button-toggle-height: 40px;
+    --mat-standard-button-toggle-shape: var(--radius-md, 8px);
+    --mat-standard-button-toggle-selected-state-background-color: rgb(var(--action-primary-rgb, 15 43 91) / 0.1);
+    --mat-standard-button-toggle-selected-state-text-color: var(--brand-accent-on-white);
+  }
+}
+
+.search-type {
+  width: 180px;
+}
+
+.search-field {
+  flex: 1 1 260px;
+  max-width: 420px;
+  --mdc-outlined-text-field-container-shape: var(--radius-md, 8px);
+  --mdc-outlined-text-field-outline-color: var(--border-default, #D1D5DB);
+  --mdc-outlined-text-field-hover-outline-color: var(--border-strong, #9CA3AF);
+  --mdc-outlined-text-field-focus-outline-color: var(--brand-accent-on-white);
+
+  // The clear button replaces the browser's own one of type="search".
+  input::-webkit-search-cancel-button {
+    display: none;
+  }
+}
+
+.search-clear {
+  color: var(--text-secondary, #6B7280);
+}
+
+.search-submit {
+  height: 40px;
+  --mdc-protected-button-container-color: var(--action-primary);
+  --mdc-protected-button-label-text-color: var(--action-primary-contrast);
+  --mdc-protected-button-container-shape: var(--radius-md, 8px);
+}
+
+.search-hint {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--text-secondary, #6B7280);
+  font-size: 0.8125rem;
+}

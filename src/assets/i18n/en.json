@@ -111,33 +111,24 @@
     "email": "Email"
   },
   "credentialDetails": {
+    "process": {
+      "title": "Process",
+      "subject": "Subject",
+      "email": "Email",
+      "organization": "Organization",
+      "delivery": "Delivery",
+      "validity": "Validity",
+      "created": "Created",
+      "createdBy": "{{date}} by {{actor}}",
+      "updated": "Last change"
+    },
     "revokedOn": "Revoked on",
     "dateAtTime": "{{date}} at {{time}}",
     "loadError": "This credential could not be loaded.",
     "issuedBy": "Issued by {{organization}}",
     "credentialInformation": "Credential information",
     "format": "Format",
-    "badge": {
-      "DRAFT": "Draft credential",
-      "PEND_SIGNATURE": "Pending signature",
-      "PEND_DOWNLOAD": "Pending download",
-      "ISSUED": "Credential issued",
-      "VALID": "Credential is valid",
-      "EXPIRED": "Credential expired",
-      "REVOKED": "Credential revoked",
-      "WITHDRAWN": "Credential withdrawn",
-      "ARCHIVED": "Credential archived"
-    },
     "title": "Credential details",
-    "DRAFT": "DRAFT",
-    "PEND_SIGNATURE": "TO SIGN",
-    "WITHDRAWN": "WITHDRAWN",
-    "VALID": "VALID",
-    "REVOKED": "REVOKED",
-    "EXPIRED": "EXPIRED",
-    "ARCHIVED": "ARCHIVED",
-    "PEND_DOWNLOAD": "TO DOWNLOAD",
-    "ISSUED": "ISSUED",
     "type" : "type",
     "status": "status",
     "valid_from": "valid from",
@@ -212,22 +203,14 @@
       "generic": "The attestation could not be revoked. Nothing has been changed."
     },
     "withdrawCredentialConfirm": {
-      "title": "Withdraw credential?",
-      "message": "This action cannot be undone.",
-      "confirm": "Yes, withdraw"
-    },
-    "withdrawCredentialSuccess": {
-      "title": "Credential withdrawn",
-      "message": "The credential was withdrawn successfully."
+      "title": "Withdraw this process?",
+      "message": "The offer will stop working and the person will not be able to obtain the attestation. This cannot be undone.",
+      "confirm": "Withdraw"
     },
     "archiveCredentialConfirm": {
-      "title": "Archive credential?",
-      "message": "This action cannot be undone.",
-      "confirm": "Yes, archive"
-    },
-    "archiveCredentialSuccess": {
-      "title": "Credential archived",
-      "message": "The credential was archived successfully."
+      "title": "Archive this process?",
+      "message": "The process will move to Archived. This cannot be undone.",
+      "confirm": "Archive"
     }
   },
   "credentialOffer": {
@@ -259,32 +242,109 @@
     }
   },
   "credentialManagement": {
+    "tabs": {
+      "label": "Attestation views",
+      "main": "Attestations",
+      "archived": "Archived"
+    },
+    "statusLabel": {
+      "DRAFT": "Draft",
+      "ISSUED": "Issued",
+      "VALID": "Valid",
+      "REVOKED": "Revoked",
+      "EXPIRED": "Expired",
+      "WITHDRAWN": "Withdrawn",
+      "ARCHIVED": "Archived",
+      "unknown": "Unknown"
+    },
+    "columns": {
+      "entry": "Entry",
+      "subject": "Subject",
+      "status": "Status",
+      "delivery": "Delivery",
+      "validity": "Validity",
+      "created": "Created",
+      "organization": "Organization",
+      "tenant": "Tenant",
+      "action": "Action"
+    },
+    "delivery": {
+      "email": "Email",
+      "ui": "QR",
+      "direct": "Direct"
+    },
+    "listFilters": {
+      "tenant": "Tenant",
+      "allTenants": "All",
+      "clearTenant": "Clear the tenant filter",
+      "status": "Status",
+      "statusDefault": "Status: all but Withdrawn",
+      "entry": "Entry",
+      "allEntries": "All"
+    },
+    "messages": {
+      "list": {
+        "internalError": "The list could not be loaded. Try again in a few minutes."
+      },
+      "search": {
+        "internalError": "The search could not be done. Try again in a few minutes.",
+        "unknownIdentifierType": "No results: no catalogue entry allows searching by this identifier. You can filter by catalogue entry or by status.",
+        "rateLimited": "You have made many searches in a row. Wait a minute and try again.",
+        "invalidRequest": "The search could not be done. Check what you have typed.",
+        "noMatchIdentifier": "No attestation matches this identifier. Only those of the catalogue entries that allow searching by it are shown.",
+        "noMatchName": "No attestation matches this name."
+      },
+      "detail": {
+        "internalError": "The detail could not be loaded. Try again in a few minutes."
+      },
+      "actions": {
+        "withdrawn": "The process has been withdrawn. The offer can no longer be used.",
+        "archived": "The process has been archived. You will find it in Archived.",
+        "alreadyDone": "This process was already withdrawn or archived. The detail is updated.",
+        "notAllowed": "This process no longer allows this action. The detail is updated.",
+        "forbidden": "You cannot perform this action on this process.",
+        "retryLater": "It could not be completed now. Try again in a few minutes.",
+        "generic": "The action could not be completed. Nothing has been changed."
+      },
+      "sessionExpired": "Your session has expired. Sign in again.",
+      "signIn": "Sign in"
+    },
+    "listState": {
+      "none": "There are no issued attestations yet.",
+      "noFilterMatches": "There are no attestations with these filters.",
+      "clearFilters": "Clear filters",
+      "noArchived": "There are no archived attestations.",
+      "retry": "Retry",
+      "loadMore": "Load more"
+    },
+    "issuanceSearch": {
+      "by": "Search by",
+      "byIdentifier": "Identifier",
+      "byName": "Name",
+      "identifierType": "Type",
+      "identifier": "Identifier",
+      "name": "Name of the person",
+      "submit": "Search",
+      "clear": "Clear the search",
+      "missingOne": "Type at least 3 characters: 1 missing.",
+      "missingMany": "Type at least 3 characters: {{count}} missing."
+    },
     "title": "Issued credentials",
     "button": "Add credentials",
     "status": "Status",
-    "tenant": "Tenant",
-    "organizationId": "Organization ID",
     "organizationIdentifier": "Organization ID",
     "filter-by-org": "Filter by org.",
     "subject": "Subject",
-    "credentialType": "Type",
     "typeFamily": {
       "employee": "Employee",
       "machine": "Machine",
       "label": "Label"
     },
-    "issuedOn": "Issued on",
-    "expiresOn": "Expires on",
-    "updated": "Updated",
-    "action": "Action",
     "viewDetails": "View details",
     "viewDetailsOf": "View details of {{subject}}",
     "cancel": "Cancel",
     "create": "Create Credential",
     "buttonAdmin": "New credential (on behalf)",
-    "search": "Search by",
-    "searchLabelSubject": "subject",
-    "searchPlaceholderSubject": "Joe Doe",
     "searchPlaceholderOrgID": "VATES-000000",
     "paginator": {
       "items-per-page": "Items per page",
@@ -670,21 +730,6 @@
     "credentialType": "Credential type",
     "credentialStatus": "Credential status",
     "resultsCount": "{{count}} results"
-  },
-  "pagination": {
-    "back": "Back",
-    "next": "Next",
-    "resultsPerPage": "Results per page",
-    "label": "Pagination",
-    "page": "Page {{page}}"
-  },
-  "sort": {
-    "label": "Sort by:",
-    "recentlyAdded": "Recently added",
-    "oldestAdded": "Oldest added",
-    "subjectAsc": "Subject (A-Z)",
-    "subjectDesc": "Subject (Z-A)",
-    "custom": "Custom"
   },
   "audit": {
     "title": "Audit",

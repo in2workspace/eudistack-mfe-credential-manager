@@ -47,6 +47,22 @@ export class ServeErrorInterceptor implements HttpInterceptor {
           this.logHandledSilentlyError(error);
           return throwError(() => error);
         }
+        // The attestation section reads the attestation catalogue only for its search identifiers: without them
+        // it offers no search by identifier and keeps the rest (design EUD-303 AD-7), so a failure is not an error
+        // for the person. Logged like the query API: status and problem type only, never the answer (SEC-23).
+        if (this.isAttestationCatalogRead(request)) {
+          this.logIssuanceQueryError(error);
+          return throwError(() => error);
+        }
+        // The attestation list (GET /api/v1/issuances) and its search (POST /api/v1/issuances/search) show the
+        // message of every answer of the query API above the table (design EUD-303 AD-4); a dialog on top would
+        // hide it. The search body carries personal data, so it never reaches the console.
+        // The detail panel shows the message of its read (GET /api/v1/issuances/<id>) and of withdraw and archive
+        // (PATCH on the same route) itself, and closes the confirmation dialog first (design EUD-303 AD-4, AD-5).
+        if (this.isIssuanceListRead(request) || this.isIssuanceSearch(request) || this.isIssuanceItemCall(request)) {
+          this.logIssuanceQueryError(error);
+          return throwError(() => error);
+        }
         // The issuance submit (POST /api/v1/issuances) owns its failure UX: CredentialIssuanceService
         // opens the "could not create" dialog with the business reason when the Issuer gives one
         // (I-03). Answering here too would put a generic "forbidden"/"unknown" text in front of it --
@@ -108,6 +124,30 @@ export class ServeErrorInterceptor implements HttpInterceptor {
     return path.endsWith(API_PATH.CREDENTIAL_CATALOG);
   }
 
+  private isAttestationCatalogRead(request: HttpRequest<unknown>): boolean {
+    if (request.method !== 'GET') return false;
+    const path = /^https?:\/\//.test(request.url) ? new URL(request.url).pathname : request.url;
+    return path.endsWith(API_PATH.ATTESTATION_CATALOG);
+  }
+
+  private isIssuanceListRead(request: HttpRequest<unknown>): boolean {
+    if (request.method !== 'GET') return false;
+    const path = /^https?:\/\//.test(request.url) ? new URL(request.url).pathname : request.url;
+    return path.endsWith(API_PATH.PROCEDURES);
+  }
+
+  private isIssuanceItemCall(request: HttpRequest<unknown>): boolean {
+    if (request.method !== 'GET' && request.method !== 'PATCH') return false;
+    const path = /^https?:\/\//.test(request.url) ? new URL(request.url).pathname : request.url;
+    return new RegExp(`${API_PATH.PROCEDURES}/[^/]+$`).test(path);
+  }
+
+  private isIssuanceSearch(request: HttpRequest<unknown>): boolean {
+    if (request.method !== 'POST') return false;
+    const path = /^https?:\/\//.test(request.url) ? new URL(request.url).pathname : request.url;
+    return path.endsWith(API_PATH.ISSUANCE_SEARCH);
+  }
+
   private isIssuanceSubmit(request: HttpRequest<unknown>): boolean {
     if (request.method !== 'POST') return false;
     const path = /^https?:\/\//.test(request.url) ? new URL(request.url).pathname : request.url;
@@ -152,6 +192,15 @@ export class ServeErrorInterceptor implements HttpInterceptor {
   private logAuditError(error: HttpErrorResponse): void {
     const type: unknown = error.error?.type;
     console.error('Handled silently (audit API):', error.status, typeof type === 'string' ? type : undefined);
+  }
+
+  /**
+   * A query of the attestation section can carry personal data in its answer, and a search in its body, so only
+   * the status and the problem type reach the console.
+   */
+  private logIssuanceQueryError(error: HttpErrorResponse): void {
+    const type: unknown = error.error?.type;
+    console.error('Handled silently (query API):', error.status, typeof type === 'string' ? type : undefined);
   }
 
   private logHandledSilentlyError(error: Error): void{

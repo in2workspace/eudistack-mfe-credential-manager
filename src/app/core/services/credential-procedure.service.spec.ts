@@ -9,14 +9,7 @@ import {DialogWrapperService} from "../../shared/components/dialog/dialog-wrappe
 import {TranslateService} from "@ngx-translate/core";
 import {Router} from "@angular/router";
 import { API_PATH } from '../constants/api-paths.constants';
-import { CredentialProceduresResponse } from '../models/dto/credential-procedures-response.dto';
-import { CredentialProcedureDetails, CredentialStatus, LifeCycleStatus } from '../models/entity/lear-credential';
 import { TenantService } from './tenant.service';
-
-const notFoundErrorResp = new HttpErrorResponse({
-  error: '404 error',
-  status: 404, statusText: 'Not Found'
-});
 
 const serverErrorResp = new HttpErrorResponse({
   error: '500 error',
@@ -61,65 +54,6 @@ describe('CredentialProcedureService', () => {
 
   it('should be created', () => {
     expect(service).toBeTruthy();
-  });
-
-  it('should fetch credential procedures successfully', () => {
-    const mockData: CredentialProceduresResponse = {credential_procedures:[
-      { credential_procedure: {procedure_id: '1', status: {} as LifeCycleStatus, subject: 'John Doe', created_at: '2022-01-01', expires_at: '2024-01-01', updated: '2023-01-01', credential_type: 'learcredential.employee.w3c.1', organization_identifier: "VATES-000000"}},
-      { credential_procedure: { procedure_id: '2', status: {} as LifeCycleStatus, subject: 'Jane Doe', created_at: '2022-01-02', expires_at: '2024-01-02', updated: '2023-01-02', credential_type: 'VERIFIABLE_CERTIFICATION', organization_identifier: "VATES-000000"}}
-    ]};
-
-    service.fetchCredentialProcedures().subscribe(data => {
-      expect(data.credential_procedures.length).toBe(2);
-      expect(data).toEqual(mockData);
-    });
-
-    const req = httpMock.expectOne(proceduresURL);
-    expect(req.request.method).toBe('GET');
-    req.flush(mockData);
-  });
-
-  it('should handle error when fetching credential procedures', () => {
-    const errorResponse = notFoundErrorResp;
-
-    service.fetchCredentialProcedures().subscribe({
-      next: data => fail('should have failed with 404 error'),
-      error: (error: string) => {
-        expect(error).toContain('Server-side error: 404');
-      }
-  });
-
-    const req = httpMock.expectOne(proceduresURL);
-    req.flush('404 error', errorResponse);
-  });
-
-  it('should fetch credential procedure by id successfully', () => {
-    const procedureId = '1';
-    const mockData: CredentialProcedureDetails =
-      { procedure_id: '1', lifeCycleStatus: {} as LifeCycleStatus, credential: { mandatee: {}, mandator: {}, power: [] } as any, email: "email" }
-    ;
-
-    service.fetchCredentialProcedureById(procedureId).subscribe(data => {
-      expect(data).toEqual(mockData);
-    });
-    const req = httpMock.expectOne(`${proceduresURL}/${procedureId}`);
-    expect(req.request.method).toBe('GET');
-    req.flush(mockData);
-  });
-
-  it('should handle error when fetching credential procedure by id', () => {
-    const procedureId = '1';
-    const errorResponse = notFoundErrorResp;
-
-    service.fetchCredentialProcedureById(procedureId).subscribe(
-      data => fail('should have failed with 404 error'),
-      (error: string) => {
-        expect(error).toContain('Server-side error: 404');
-      }
-    );
-
-    const req = httpMock.expectOne(`${proceduresURL}/${procedureId}`);
-    req.flush('404 error', errorResponse);
   });
 
   // todo test it('should save credential procedure successfully', () => {
@@ -294,30 +228,31 @@ describe('get credential offer by c-code', () => {
     });
   });
 
-  it('should handle withdrawCredential error for server mail error', () => {
-    const errorResponse = new HttpErrorResponse({
-      error: { status: 503, message: 'Error during communication with the mail server' },
-      status: 503,
-      statusText: 'Service Unavailable',
-      url: `${proceduresURL}/1`
+  // EUD-376: the errors of withdraw and archive reach the detail panel untouched, which shows its own message.
+  describe('withdrawCredential', () => {
+    it('should send PATCH with status WITHDRAWN', () => {
+      service.withdrawCredential('1').subscribe();
+
+      const req = httpMock.expectOne(`${proceduresURL}/1`);
+      expect(req.request.method).toBe('PATCH');
+      expect(req.request.body).toEqual({ status: 'WITHDRAWN' });
+      req.flush(null);
     });
 
-    service.withdrawCredential('1').subscribe({
-      next: () => fail('should have failed with a server mail error'),
-      error: (err: HttpErrorResponse) => {
-        expect(translateSpy.instant).toHaveBeenCalledWith('error.serverMailError.message');
-        expect(dialogSpy.openErrorInfoDialog).toHaveBeenCalled();
-        expect(routerSpy.navigate).toHaveBeenCalled();
-        expect(err).toEqual(errorResponse);
-      }
-    });
+    it('should propagate the problem untouched, with no dialog and no navigation', () => {
+      let seen: HttpErrorResponse | undefined;
+      service.withdrawCredential('1').subscribe({ error: (err: HttpErrorResponse) => (seen = err) });
 
-    const req = httpMock.expectOne(`${proceduresURL}/1`);
-    expect(req.request.method).toBe('PATCH');
-    req.flush(
-      { message: 'Error during communication with the mail server' },
-      errorResponse
-    );
+      httpMock.expectOne(`${proceduresURL}/1`).flush(
+        { type: 'insufficient_permission', detail: 'text for integrators' },
+        { status: 403, statusText: 'Forbidden' }
+      );
+
+      expect(seen?.status).toBe(403);
+      expect(seen?.error.type).toBe('insufficient_permission');
+      expect(dialogSpy.openErrorInfoDialog).not.toHaveBeenCalled();
+      expect(routerSpy.navigate).not.toHaveBeenCalled();
+    });
   });
 
   describe('handleCredentialOfferError', () => {
@@ -459,7 +394,7 @@ describe('get credential offer by c-code', () => {
       req.flush(null);
     });
 
-    it('should propagate a 5xx server error via handleError', () => {
+    it('should propagate a 5xx server error untouched', () => {
       service.archiveCredential(procedureId).subscribe({
         next: () => fail('should have failed with 500 error'),
         error: (err: HttpErrorResponse) => {
@@ -469,9 +404,10 @@ describe('get credential offer by c-code', () => {
 
       const req = httpMock.expectOne(archiveUrl);
       req.flush('Internal Server Error', serverErrorResp);
+      expect(dialogSpy.openErrorInfoDialog).not.toHaveBeenCalled();
     });
 
-    it('should propagate a timeout-like error (status 0) via handleError', () => {
+    it('should propagate a timeout-like error (status 0) untouched', () => {
       const timeoutError = new HttpErrorResponse({ status: 0, statusText: 'Unknown Error' });
 
       service.archiveCredential(procedureId).subscribe({

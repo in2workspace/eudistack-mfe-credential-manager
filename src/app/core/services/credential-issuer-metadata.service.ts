@@ -167,6 +167,21 @@ export class CredentialIssuerMetadataService {
   }
 
   /**
+   * The name a catalogue entry shows (`credential_metadata.display[].name`) in `lang`, then in English, then
+   * the first one declared; undefined when the entry is unknown or declares none, so the caller can fall back
+   * to its `credential_configuration_id`.
+   */
+  getDisplayName(configId: string, lang: string | undefined): string | undefined {
+    const displays = this.getConfigurationById(configId)?.credential_metadata?.display;
+    if (!displays?.length) return undefined;
+    const language = lang?.split('-')[0];
+    return displays.find(display => display.locale === language)?.name
+      ?? displays.find(display => display.locale === 'en')?.name
+      ?? displays[0].name
+      ?? undefined;
+  }
+
+  /**
    * Whether this credential type is cryptographically bound to a holder key, and therefore cannot be
    * delivered without a wallet (ADR-110, EUD-168).
    *

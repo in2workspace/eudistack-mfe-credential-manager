@@ -1,10 +1,3 @@
-import { CredentialProcedureBasicInfo } from "../dto/credential-procedures-response.dto";
-
-
-export interface CredentialProcedureWithClass extends CredentialProcedureBasicInfo {
-  statusClass: string;
-}
-
 export const STATUSES_WITH_DEFINED_CLASS = [
     'VALID',
     'DRAFT',
@@ -26,20 +19,6 @@ export type StatusClassFromDefined = `status-${ToSlug<DefinedStatusClass>}`;
 
 export type StatusClass = StatusClassFromDefined | 'status-default';
 
-/**
- * Composite filter model for the credential list.
- * `subject` is evaluated as a substring match; `organizations`/`types`/`statuses`
- * are evaluated as OR-within-facet, AND-across-facets by the MatTableDataSource
- * filterPredicate. An empty string / empty array means "no filter applied" for
- * that facet.
- */
-export interface CredentialFilter {
-  subject: string;
-  organizations: string[];
-  types: string[];
-  statuses: string[];
-}
-
 /** A single checkbox option offered by a `FilterDropdownComponent` instance. */
 export interface FilterOption {
   value: string;
@@ -47,8 +26,8 @@ export interface FilterOption {
 }
 
 /**
- * Material icon ligature shown per status in the table's Status column. One icon per status: ISSUED is included for completeness even though it
- * is normally transient (see LifeCycleStatusService.getStatusIcon doc).
+ * Material icon ligature shown per status, in the list and in the detail panel. One icon per status: ISSUED
+ * is included for completeness even though it is normally transient (see LifeCycleStatusService.getStatusIcon doc).
  */
 export const STATUS_ICON_MAP: Record<string, string> = {
   DRAFT: 'edit',
@@ -61,8 +40,3 @@ export const STATUS_ICON_MAP: Record<string, string> = {
 };
 
 export const DEFAULT_STATUS_ICON = 'help_outline';
-
-/**
- * Statuses available as options in the status filter control.
- */
-export const FILTERABLE_STATUSES = STATUSES_WITH_DEFINED_CLASS;

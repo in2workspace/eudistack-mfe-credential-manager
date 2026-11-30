@@ -5,6 +5,36 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [3.13.0] - 2026-11-30
+
+### Added
+- **EUD-376 — Paged attestation list**: the list asks the query API one page of 50 at a time (`GET /api/v1/issuances` with `limit` and `cursor`) and "Cargar más" adds the next one below while the API gives a `next_cursor`. Each new request cancels the one in flight. The main view asks by default for every state but Withdrawn and Archived.
+- **EUD-376 — Filters resolved by the API**: state (several, Archived not offered; Withdrawn shows the withdrawn processes) and catalogue entry (one, by the name of the issuer metadata; when two entries share it, as one type offered in W3C VC and SD-JWT VC, the format is added, and the id if they still match), applied as soon as they change. The filters, the search and the loaded pages live only in memory: nothing goes to the URL, the history or the browser storage, so a reload starts from the default view.
+- **EUD-376 — Search by business identifier or by name**: `POST /api/v1/issuances/search`, with the searched value and the filters in the body only, sent on "Buscar" or Enter. The identifier types are the `search_identifiers` of the tenant's attestation catalogue (`GET /api/v1/attestation-catalog`); with one type the selector is hidden, with none only the name is offered. A name needs at least 3 characters without spaces, and the field says how many are missing. The searched value is never shown.
+- **EUD-376 — Archived view**: `organization/credentials/archived` is the same list asking only Archived, without the state filter and with a detail without actions. Tabs "Atestaciones" and "Archivadas" link the two views.
+- **EUD-376 — Process data in the detail**: subject, email, organization (only for a tenant administrator of a multi-organization tenant), delivery, validity, created on and by, and last change.
+- **EUD-376 — Platform tenant in read only**: the platform administrator sees every tenant with its tenant column and can filter by one with a text field (blank for every tenant). Each entry is shown by its `credential_configuration_id`, there is no entry filter and the search is by name only. No "Emitir" and no action.
+- **EUD-376 — A message for each answer of the API**: one translator turns the problem `type` of the listing, the search, the detail, withdraw and archive into the messages of the PRD, with `internal_error` for the listing, the search and the detail and a generic one per operation for any other code. The `detail` of the API is never shown. An expired session (`invalid_token`, `authentication_required`, `authentication_error` or any 401) shows its message and goes to sign in again, once for the list and the detail together (`SessionExpiryService`); when the API answers 401 again less than a minute after that sign-in, the portal stops redirecting and offers an "Iniciar sesión" button instead, so a 401 that is not an expiry never loops. Texts in Spanish, English and Catalan.
+
+### Changed
+- **EUD-376 — The portal reads the new query contract only**: `issuances`, `id`, `life_cycle_status` and the other field names of the query API (design EUD-255 1.1), without the former `credential_procedures` response. Deploy together with the Issuer that serves it (EUD-270): first the Issuer, right after this portal.
+- **EUD-376 — Table columns**: entry, subject and email, status with the same icon and text as the detail, delivery, validity and creation date, in the order the API gives (last change first). Each row opens the detail by click or from the keyboard (the row takes focus and Enter opens it), besides its eye button.
+- **EUD-376 — Withdraw and archive keep the detail open**: the panel shows the message of the answer above its header and, when the action was accepted or the process had already changed, reads the detail again; any other rejection keeps the state. Closing the panel after a change asks the list's first page again with the same filters. The confirmation dialog uses the wording of the wireframes and closes also when the action fails.
+- **EUD-376 — A failed detail no longer closes the panel**: it shows the message of the answer instead.
+- **EUD-376 — The new parts of the section wear the tenant's brand like the rest of the portal (EUD-341)**: search, tabs, filters, "Cargar más" and empty states use the accent on white, filled buttons the accent with its contrast colour, and the organization and entry tooltips open right below their text.
+
+### Removed
+- **EUD-376 — Local paging, sorting and filtering of the list**: the paginator, the "Sort by" selector, the free-text subject search and the organization and type facets, with `PaginationComponent`, `SubjectComponent` and their texts.
+- **EUD-376 — Success dialogs of withdraw and archive** and the return to the list after them.
+- **EUD-376 — Models of the former query contract** (`CredentialProceduresResponse`, `CredentialProcedureDetailsResponse`, `CredentialProcedureDetails`, the former `LifeCycleStatus`) and two unused mocks.
+- **EUD-376 — Texts of the former list and detail** no longer used in Spanish, English and Catalan: the state badges and upper-case states of the detail, and the former column, search and tenant labels of the list.
+
+### Fixed
+- **EUD-376 — A failed withdraw or archive no longer leaves the confirmation dialog without a way out**: `ServeErrorInterceptor` lets the listing, the search, the detail and withdraw and archive through without its generic dialog, logging only the status and the problem type, never a request body. A failed read of the attestation catalogue is logged the same way, without its answer.
+- **EUD-376 — Filter bar**: the floating label of its fields ("Entrada") is no longer cut off by the bar's horizontal scroll, and the entry list is as wide as its longest name instead of wrapping it.
+
 ## [3.12.0] - 2026-11-26
 
 ### Added
@@ -53,7 +83,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - **EUD-293 — the session token reaches the audit API**: `<page origin>/audit/` is a secure route, with the trailing slash so a path that merely starts with `/audit` gets no token (`buildOidcConfig` takes the audit URL, `TenantService.auditUrl`), and `ServeErrorInterceptor` opens no dialog for `/audit/...`, whose errors the section shows itself; it logs only their status and problem type to the console. `AuthService.canAccessAudit()` reads the powers of the ID token and gates the menu entry and the route guard.
 - Needs `eudistack-core-audit` 0.2.0 (descending order, system administrator from a tenant host, audience of the portal's client) and `AUDIT_SECURITY_AUDIENCE` in the IaC: deploy the API first, then the IaC, then this portal.
-## [Unreleased]
 
 ## [3.10.1] - 2026-11-18
 

@@ -1,0 +1,75 @@
+<div class="issuance-search" role="search" [attr.aria-label]="'credentialManagement.issuanceSearch.by' | translate">
+  @if (offersIdentifier()) {
+    <div class="search-by">
+      <span class="search-by-label" id="search-by-label">{{ 'credentialManagement.issuanceSearch.by' | translate }}</span>
+      <mat-button-toggle-group
+        id="search-by"
+        aria-labelledby="search-by-label"
+        hideSingleSelectionIndicator="true"
+        [value]="searchBy()"
+        (change)="onSearchByChange($event.value)">
+        <mat-button-toggle value="identifier" id="search-by-identifier">{{ 'credentialManagement.issuanceSearch.byIdentifier' | translate }}</mat-button-toggle>
+        <mat-button-toggle value="name" id="search-by-name">{{ 'credentialManagement.issuanceSearch.byName' | translate }}</mat-button-toggle>
+      </mat-button-toggle-group>
+    </div>
+  }
+
+  @if (showsTypeSelector()) {
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search-type">
+      <mat-label>{{ 'credentialManagement.issuanceSearch.identifierType' | translate }}</mat-label>
+      <mat-select id="search-type" [value]="identifierType()" (selectionChange)="onTypeChange($event.value)">
+        @for (type of identifierTypes(); track type) {
+          <mat-option [value]="type">{{ identifierLabel(type) }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  }
+
+  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search-field">
+    <mat-label>
+      {{ (searchBy() === 'identifier' ? 'credentialManagement.issuanceSearch.identifier' : 'credentialManagement.issuanceSearch.name') | translate }}
+    </mat-label>
+    <!-- No <form> and autocomplete off: the browser keeps no history of what is searched (SEC-26). -->
+    <input
+      matInput
+      id="search-input"
+      type="search"
+      autocomplete="off"
+      spellcheck="false"
+      [attr.maxlength]="maxLength"
+      [value]="text()"
+      [attr.aria-describedby]="missingChars() > 0 && text() ? 'search-hint' : null"
+      (input)="onInput($event)"
+      (keydown.enter)="submit()">
+    @if (canClear()) {
+      <button
+        matSuffix
+        mat-icon-button
+        type="button"
+        id="search-clear"
+        class="search-clear"
+        [attr.aria-label]="'credentialManagement.issuanceSearch.clear' | translate"
+        (click)="clear()">
+        <mat-icon>close</mat-icon>
+      </button>
+    }
+  </mat-form-field>
+
+  <button
+    mat-raised-button
+    color="primary"
+    type="button"
+    id="search-submit"
+    class="search-submit"
+    [disabled]="!canSubmit()"
+    (click)="submit()">
+    {{ 'credentialManagement.issuanceSearch.submit' | translate }}
+  </button>
+
+  @if (missingChars() > 0 && text()) {
+    <p class="search-hint" id="search-hint" aria-live="polite">
+      {{ (missingChars() === 1 ? 'credentialManagement.issuanceSearch.missingOne' : 'credentialManagement.issuanceSearch.missingMany')
+        | translate: { count: missingChars() } }}
+    </p>
+  }
+</div>

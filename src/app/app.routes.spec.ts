@@ -102,9 +102,10 @@ describe('App Routes', () => {
     expect(TestBed.inject(Router).serializeUrl(target)).toBe('/organization/credentials?id=abc-123');
   });
 
-  it('redirects the old archived page to the list', () => {
+  // EUD-376: the archived view is a route of the list itself (design EUD-303 AD-6), no longer a redirect.
+  it('no longer redirects the archived page to the list', () => {
     const parentRoute = routes.find((route) => route.path === 'organization/credentials');
-    expect(parentRoute?.children?.find((r) => r.path === 'archived')?.redirectTo).toBe('');
+    expect(parentRoute?.children?.some((r) => r.path === 'archived')).toBe(false);
   });
 
   it('should define lazy loading for credential creation', () => {

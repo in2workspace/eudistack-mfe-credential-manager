@@ -9,9 +9,12 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 
 import { LoaderService } from 'src/app/shared/services/loader.service';
 import { EvaluatedExtendedDetailsField } from 'src/app/core/models/entity/lear-credential-details';
-import { LifeCycleStatus } from 'src/app/core/models/entity/lear-credential';
+import { IssuanceLifeCycleStatus } from 'src/app/core/models/dto/issuance-query.dto';
+import { AuthService } from 'src/app/core/services/auth.service';
+import { SessionExpiryService } from 'src/app/core/services/session-expiry.service';
+import { RoleType } from 'src/app/core/models/enums/auth-rol-type.enum';
 import { StatusClass } from 'src/app/core/models/entity/lear-credential-management';
-import { CredentialDetailsService, CredentialFormatDisplay } from '../services/credential-details.service';
+import { CredentialDetailsService, CredentialFormatDisplay, DetailNotice, LoadedIssuanceDetail } from '../services/credential-details.service';
 import { CredentialActionsService } from '../services/credential-actions.service';
 import { CredentialDetailsDrawerComponent, CredentialDetailsDrawerData } from './credential-details-drawer.component';
 
@@ -21,7 +24,7 @@ describe('CredentialDetailsDrawerComponent', () => {
   let dialogRef: { close: jest.Mock };
   let actionCompleted$: Subject<void>;
 
-  let lifecycle$: WritableSignal<LifeCycleStatus | undefined>;
+  let lifecycle$: WritableSignal<IssuanceLifeCycleStatus | undefined>;
   let credential$: WritableSignal<Record<string, unknown> | undefined>;
   let mainModel$: WritableSignal<EvaluatedExtendedDetailsField[] | undefined>;
   let sideModel$: WritableSignal<EvaluatedExtendedDetailsField[] | undefined>;
@@ -31,9 +34,14 @@ describe('CredentialDetailsDrawerComponent', () => {
   let showArchive$: WritableSignal<boolean>;
 
   let detailsService: Record<string, unknown>;
+  let issuance$: WritableSignal<LoadedIssuanceDetail | undefined>;
+  let notice$: WritableSignal<DetailNotice | null>;
+  let loadError$: WritableSignal<unknown>;
+  let authService: { roleType: WritableSignal<RoleType>; tenantType: WritableSignal<string> };
+  let sessionExpiry: { manualSignIn: WritableSignal<boolean>; signIn: jest.Mock };
 
   async function createComponent(
-    data: CredentialDetailsDrawerData = { procedureId: 'the-id', lastUpdated: signal(undefined) }
+    data: CredentialDetailsDrawerData = { procedureId: 'the-id' }
   ): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [
@@ -48,6 +56,8 @@ describe('CredentialDetailsDrawerComponent', () => {
         { provide: MatDialogRef, useValue: dialogRef },
         { provide: CredentialActionsService, useValue: { actionCompleted$ } },
         { provide: LoaderService, useValue: { isLoading$: of(false) } },
+        { provide: AuthService, useValue: authService },
+        { provide: SessionExpiryService, useValue: sessionExpiry },
       ],
     })
       .overrideComponent(CredentialDetailsDrawerComponent, {
@@ -64,7 +74,7 @@ describe('CredentialDetailsDrawerComponent', () => {
     dialogRef = { close: jest.fn() };
     actionCompleted$ = new Subject<void>();
 
-    lifecycle$ = signal<LifeCycleStatus | undefined>('VALID');
+    lifecycle$ = signal<IssuanceLifeCycleStatus | undefined>('VALID');
     credential$ = signal<Record<string, unknown> | undefined>({
       issuer: { id: 'did:elsi:issuer', organization: 'Engineering S.p.A.' },
     });
@@ -76,6 +86,25 @@ describe('CredentialDetailsDrawerComponent', () => {
     showRevoke$ = signal(false);
     showWithdraw$ = signal(false);
     showArchive$ = signal(false);
+    issuance$ = signal<LoadedIssuanceDetail | undefined>({
+      id: 'the-id',
+      organization_identifier: 'VATES-B00000000',
+      credential_configuration_id: 'learcredential.employee.w3c.1',
+      life_cycle_status: 'VALID',
+      subject: 'Andrea Romano',
+      email: 'andrea.romano@engineering.it',
+      delivery: 'email',
+      valid_from: null,
+      valid_until: null,
+      created: '2026-06-20T10:00:00Z',
+      created_by: 'ana@engineering.it',
+      updated: '2026-06-25T16:42:00Z',
+      credential: { vc: {} as never },
+    });
+    notice$ = signal<DetailNotice | null>(null);
+    loadError$ = signal<unknown>(undefined);
+    authService = { roleType: signal(RoleType.LEAR), tenantType: signal('simple') };
+    sessionExpiry = { manualSignIn: signal(false), signIn: jest.fn() };
 
     detailsService = {
       credential$,
@@ -96,7 +125,10 @@ describe('CredentialDetailsDrawerComponent', () => {
       showArchiveCredentialButton$: showArchive$,
       setProcedureId: jest.fn(),
       loadCredentialModels: jest.fn(),
-      loadError$: signal<'request' | 'missingCredential' | undefined>(undefined),
+      loadError$,
+      credentialProcedureDetails$: issuance$,
+      actionNotice$: notice$,
+      readOnlyView$: signal(false),
       openRevokeCredentialDialog: jest.fn(),
       openWithdrawCredentialDialog: jest.fn(),
       openArchiveCredentialDialog: jest.fn(),
@@ -106,7 +138,7 @@ describe('CredentialDetailsDrawerComponent', () => {
   afterEach(() => TestBed.resetTestingModule());
 
   it('loads the credential handed over through the dialog data', async () => {
-    await createComponent({ procedureId: 'proc-42', lastUpdated: signal(undefined) });
+    await createComponent({ procedureId: 'proc-42' });
 
     expect(detailsService['setProcedureId']).toHaveBeenCalledWith('proc-42');
     expect(detailsService['loadCredentialModels']).toHaveBeenCalled();
@@ -133,11 +165,13 @@ describe('CredentialDetailsDrawerComponent', () => {
     expect(fixture.nativeElement.querySelector('.drawer__header').textContent).not.toContain('01-01-2025');
   });
 
-  it('keeps the contact email hidden for now', async () => {
+  // The holder's email is shown in «Proceso» (wireframes); the contact email of Credential information stays hidden.
+  it('keeps the contact email of Credential information hidden for now', async () => {
     await createComponent();
     showCredentialInformation();
 
-    expect(fixture.nativeElement.textContent).not.toContain('andrea.romano@engineering.it');
+    expect(fixture.nativeElement.querySelector('#drawer-credential-information').textContent)
+      .not.toContain('andrea.romano@engineering.it');
   });
 
   it('shows the credential format under Credential information', async () => {
@@ -200,11 +234,13 @@ describe('CredentialDetailsDrawerComponent', () => {
     expect(fixture.nativeElement.querySelector('.drawer__issued-by')).toBeNull();
   });
 
-  it('labels the status pill with the sentence-case badge text', async () => {
+  // FR-05: the same icon and text as the list, from the single table of states.
+  it('shows the state with the icon and the text of the list', async () => {
     await createComponent();
 
-    expect(fixture.nativeElement.querySelector('.drawer__status')?.textContent?.trim())
-      .toBe('credentialDetails.badge.VALID');
+    const status: HTMLElement = fixture.nativeElement.querySelector('#drawer-status');
+    expect(status.querySelector('mat-icon')?.textContent?.trim()).toBe('verified');
+    expect(status.textContent).toContain('credentialManagement.statusLabel.VALID');
   });
 
   it('renders values as labelled boxes rather than Material form fields', async () => {
@@ -212,7 +248,7 @@ describe('CredentialDetailsDrawerComponent', () => {
 
     expect(fixture.nativeElement.querySelector('mat-form-field')).toBeNull();
     expect(fixture.nativeElement.querySelector('.drawer__field-label')).toBeTruthy();
-    expect(fixture.nativeElement.querySelector('section:not(#drawer-credential-information) .drawer__field-box')
+    expect(fixture.nativeElement.querySelector('section:not(#drawer-credential-information):not(#drawer-process) .drawer__field-box')
       ?.textContent?.trim()).toBe('Engineering S.p.A.');
   });
 
@@ -228,7 +264,7 @@ describe('CredentialDetailsDrawerComponent', () => {
     translate.use('en');
     fixture.detectChanges();
 
-    const box = fixture.nativeElement.querySelector('section:not(#drawer-credential-information) .drawer__field-box');
+    const box = fixture.nativeElement.querySelector('section:not(#drawer-credential-information):not(#drawer-process) .drawer__field-box');
     expect(box?.textContent?.trim()).toBe('Professional +');
     expect(box?.getAttribute('title')).toBe('Professional +');
   });
@@ -241,8 +277,8 @@ describe('CredentialDetailsDrawerComponent', () => {
     expect(component.isPowersSection({ key: 'power' } as never)).toBe(false);
   });
 
-  it('stamps the revocation date only while the credential is revoked', async () => {
-    await createComponent({ procedureId: 'the-id', lastUpdated: signal('2026-06-25T16:42:00Z') });
+  it('stamps the revocation date, the last change of the process, only while it is revoked', async () => {
+    await createComponent();
 
     expect(component.revokedAt$()).toBeUndefined();
 
@@ -251,7 +287,8 @@ describe('CredentialDetailsDrawerComponent', () => {
   });
 
   it('writes the revocation date in the active language', async () => {
-    await createComponent({ procedureId: 'the-id', lastUpdated: signal(new Date(2026, 5, 25, 16, 42).toISOString()) });
+    issuance$.update(issuance => ({ ...issuance!, updated: new Date(2026, 5, 25, 16, 42).toISOString() }));
+    await createComponent();
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('ca', { credentialDetails: { dateAtTime: '{{date}} a les {{time}}' } });
     translate.use('ca');
@@ -263,30 +300,49 @@ describe('CredentialDetailsDrawerComponent', () => {
     expect(revokedOn.textContent).toContain('25 juny 2026 a les 16:42');
   });
 
-  it('shows the revocation date once the list it comes from has loaded', async () => {
-    const lastUpdated = signal<string | undefined>(undefined);
-    await createComponent({ procedureId: 'the-id', lastUpdated });
+  it('shows the revocation date once the detail has loaded', async () => {
+    issuance$.set(undefined);
+    await createComponent();
     lifecycle$.set('REVOKED');
 
     expect(component.revokedAt$()).toBeUndefined();
 
-    lastUpdated.set('2026-06-25T16:42:00Z');
+    issuance$.set({ updated: '2026-06-25T16:42:00Z' } as LoadedIssuanceDetail);
     expect(component.revokedAt$()).toBe('2026-06-25T16:42:00Z');
   });
 
-  it('closes itself when the credential request fails', async () => {
+  // AD-4, ES-07: the panel stays open with the message of the answer.
+  it('stays open with the message of the detail when the read fails', async () => {
     await createComponent();
 
-    (detailsService['loadError$'] as WritableSignal<string | undefined>).set('request');
+    loadError$.set({ key: 'credentialManagement.messages.detail.internalError', sessionExpired: false, refreshDetail: false, noResults: false });
     fixture.detectChanges();
 
-    expect(dialogRef.close).toHaveBeenCalledWith();
+    expect(dialogRef.close).not.toHaveBeenCalled();
+    const error: HTMLElement = fixture.nativeElement.querySelector('#drawer-detail-error');
+    expect(error.textContent).toContain('credentialManagement.messages.detail.internalError');
+    expect(error.getAttribute('role')).toBe('alert');
+  });
+
+  // AC-16 with the loop guard: an expiry right after a sign-in is offered as a button, not redirected again.
+  it('offers "Iniciar sesión" only when the expiry repeats right after a sign-in', async () => {
+    await createComponent();
+    expect(fixture.nativeElement.querySelector('#drawer-sign-in')).toBeNull();
+
+    sessionExpiry.manualSignIn.set(true);
+    fixture.detectChanges();
+    const signIn: HTMLButtonElement = fixture.nativeElement.querySelector('#drawer-sign-in');
+    expect(signIn.textContent).toContain('credentialManagement.messages.signIn');
+
+    signIn.click();
+
+    expect(sessionExpiry.signIn).toHaveBeenCalledTimes(1);
   });
 
   it('stays open with a message when the procedure carries no credential', async () => {
     await createComponent();
 
-    (detailsService['loadError$'] as WritableSignal<string | undefined>).set('missingCredential');
+    loadError$.set('missingCredential');
     fixture.detectChanges();
 
     expect(dialogRef.close).not.toHaveBeenCalled();
@@ -381,5 +437,79 @@ describe('CredentialDetailsDrawerComponent', () => {
     await createComponent();
 
     expect(fixture.nativeElement.querySelector('#drawer-check-status')).toBeNull();
+  });
+  describe('process data (FR-06, wireframes «Proceso»)', () => {
+    const process = (): HTMLElement => fixture.nativeElement.querySelector('#drawer-process');
+
+    it('shows the data of the process the query API gives', async () => {
+      await createComponent();
+
+      const text = process().textContent!;
+      expect(text).toContain('credentialDetails.process.title');
+      expect(text).toContain('Andrea Romano');
+      expect(text).toContain('andrea.romano@engineering.it');
+      expect(text).toContain('credentialManagement.delivery.email');
+      expect(process().querySelector('#drawer-process-validity')!.textContent!.trim()).toBe('—');
+      expect(process().querySelector('#drawer-process-created')!.textContent).toContain('credentialDetails.process.createdBy');
+    });
+
+    it('shows the organization only when the scope spans several organizations (FR-02)', async () => {
+      await createComponent();
+      expect(process().querySelector('#drawer-process-organization')).toBeNull();
+
+      authService.roleType.set(RoleType.TENANT_ADMIN);
+      authService.tenantType.set('multi_org');
+      fixture.detectChanges();
+
+      expect(process().querySelector('#drawer-process-organization')!.textContent).toContain('VATES-B00000000');
+    });
+
+    it('is not shown until the detail has loaded', async () => {
+      issuance$.set(undefined);
+      await createComponent();
+
+      expect(process()).toBeNull();
+    });
+  });
+
+  describe('outcome of an action (FR-10)', () => {
+    it('shows the success message above the header', async () => {
+      await createComponent();
+
+      notice$.set({ key: 'credentialManagement.messages.actions.withdrawn', kind: 'success' });
+      fixture.detectChanges();
+
+      const notice: HTMLElement = fixture.nativeElement.querySelector('#drawer-notice');
+      expect(notice.textContent).toContain('credentialManagement.messages.actions.withdrawn');
+      expect(notice.getAttribute('role')).toBe('status');
+      expect(notice.nextElementSibling?.classList).toContain('drawer__header');
+    });
+
+    it('shows a rejection as an alert', async () => {
+      await createComponent();
+
+      notice$.set({ key: 'credentialManagement.messages.actions.forbidden', kind: 'error' });
+      fixture.detectChanges();
+
+      const notice: HTMLElement = fixture.nativeElement.querySelector('#drawer-notice');
+      expect(notice.getAttribute('role')).toBe('alert');
+      expect(notice.classList).toContain('drawer__notice--error');
+    });
+
+    it('shows nothing before any action', async () => {
+      await createComponent();
+
+      expect(fixture.nativeElement.querySelector('#drawer-notice')).toBeNull();
+    });
+  });
+
+  // AD-6: the archived view opens the detail without any action.
+  it.each([
+    [{ procedureId: 'the-id', readOnly: true }, true],
+    [{ procedureId: 'the-id' }, false],
+  ] as const)('tells the details service whether it is the archived view (%o)', async (data, readOnly) => {
+    await createComponent(data);
+
+    expect((detailsService['readOnlyView$'] as WritableSignal<boolean>)()).toBe(readOnly);
   });
 });
