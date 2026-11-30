@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **EUD-376 — Table columns**: entry, subject and email, status with the same icon and text as the detail, delivery, validity and creation date, in the order the API gives (last change first).
 - **EUD-376 — Withdraw and archive keep the detail open**: the panel shows the message of the answer above its header and, when the action was accepted or the process had already changed, reads the detail again; any other rejection keeps the state. Closing the panel after a change asks the list's first page again with the same filters. The confirmation dialog uses the wording of the wireframes and closes also when the action fails.
 - **EUD-376 — A failed detail no longer closes the panel**: it shows the message of the answer instead.
+- **EUD-376 — The new parts of the section wear the tenant's brand like the rest of the portal (EUD-341)**: search, tabs, filters, "Cargar más" and empty states use the accent on white, filled buttons the accent with its contrast colour, and the organization and entry tooltips open right below their text.
 
 ### Removed
 - **EUD-376 — Local paging, sorting and filtering of the list**: the paginator, the "Sort by" selector, the free-text subject search and the organization and type facets, with `PaginationComponent`, `SubjectComponent` and their texts.
