@@ -29,6 +29,7 @@ import { IssuanceLifeCycleStatus, IssuanceSearchCriterion, IssuanceSummary } fro
 import { CredentialIssuerMetadataService } from 'src/app/core/services/credential-issuer-metadata.service';
 import { AttestationCatalogService } from 'src/app/core/services/attestation-catalog.service';
 import { IssuanceSearchComponent } from './components/issuance-search/issuance-search.component';
+import { entryDisplayNames } from './helpers/entry-names.helpers';
 import {
   CredentialListStateService,
   IssuanceListMode,
@@ -178,14 +179,21 @@ export class CredentialManagementComponent implements OnInit, AfterViewInit {
     this.filters().statuses.length ? 'credentialManagement.listFilters.status' : 'credentialManagement.listFilters.statusDefault'
   );
 
-  /** The catalogue entries of the tenant, by the name the issuer metadata gives them (AD-7). */
-  public readonly entryOptions = computed<FilterOption[]>(() => {
+  /** The name of each catalogue entry of the tenant, from the issuer metadata and told apart when shared (AD-7). */
+  private readonly entryNames = computed<Map<string, string>>(() => {
     const lang = this.currentLang();
-    const configurations = this.metadataService.getAllConfigurations() ?? {};
-    return Object.keys(configurations)
-      .map(id => ({ value: id, label: this.metadataService.getDisplayName(id, lang) ?? id }))
-      .sort((a, b) => a.label.localeCompare(b.label));
+    return entryDisplayNames(
+      this.metadataService.getAllConfigurations() ?? {},
+      id => this.metadataService.getDisplayName(id, lang),
+    );
   });
+
+  /** The catalogue entries of the tenant, by their name (AD-7). */
+  public readonly entryOptions = computed<FilterOption[]>(() =>
+    [...this.entryNames()]
+      .map(([value, label]) => ({ value, label }))
+      .sort((a, b) => a.label.localeCompare(b.label))
+  );
 
   private drawerRef?: MatDialogRef<CredentialDetailsDrawerComponent>;
 
@@ -265,7 +273,7 @@ export class CredentialManagementComponent implements OnInit, AfterViewInit {
   /** An entry by the name of the metadata; from the platform, by its technical id (FR-15). */
   public entryLabel(configId: string): string {
     if (this.isPlatform()) return configId;
-    return this.metadataService.getDisplayName(configId, this.currentLang()) ?? configId;
+    return this.entryNames().get(configId) ?? configId;
   }
 
   public getStatusIcon(status: string): string {

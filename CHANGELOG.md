@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - **EUD-376 — Paged attestation list**: the list asks the query API one page of 50 at a time (`GET /api/v1/issuances` with `limit` and `cursor`) and "Cargar más" adds the next one below while the API gives a `next_cursor`. Each new request cancels the one in flight. The main view asks by default for every state but Withdrawn and Archived.
-- **EUD-376 — Filters resolved by the API**: state (several, Archived not offered; Withdrawn shows the withdrawn processes) and catalogue entry (one, by the name of the issuer metadata), applied as soon as they change. The filters, the search and the loaded pages live only in memory: nothing goes to the URL, the history or the browser storage, so a reload starts from the default view.
+- **EUD-376 — Filters resolved by the API**: state (several, Archived not offered; Withdrawn shows the withdrawn processes) and catalogue entry (one, by the name of the issuer metadata; when two entries share it, as one type offered in W3C VC and SD-JWT VC, the format is added, and the id if they still match), applied as soon as they change. The filters, the search and the loaded pages live only in memory: nothing goes to the URL, the history or the browser storage, so a reload starts from the default view.
 - **EUD-376 — Search by business identifier or by name**: `POST /api/v1/issuances/search`, with the searched value and the filters in the body only, sent on "Buscar" or Enter. The identifier types are the `search_identifiers` of the tenant's attestation catalogue (`GET /api/v1/attestation-catalog`); with one type the selector is hidden, with none only the name is offered. A name needs at least 3 characters without spaces, and the field says how many are missing. The searched value is never shown.
 - **EUD-376 — Archived view**: `organization/credentials/archived` is the same list asking only Archived, without the state filter and with a detail without actions. Tabs "Atestaciones" and "Archivadas" link the two views.
 - **EUD-376 — Process data in the detail**: subject, email, organization (only for a tenant administrator of a multi-organization tenant), delivery, validity, created on and by, and last change.
@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - **EUD-376 — A failed withdraw or archive no longer leaves the confirmation dialog without a way out**: `ServeErrorInterceptor` lets the listing, the search, the detail and withdraw and archive through without its generic dialog, logging only the status and the problem type, never a request body.
+- **EUD-376 — Filter bar**: the floating label of its fields ("Entrada") is no longer cut off by the bar's horizontal scroll, and the entry list is as wide as its longest name instead of wrapping it.
 
 ## [3.12.0] - 2026-11-26
 

@@ -309,6 +309,22 @@ describe('CredentialManagementComponent', () => {
       ]);
     });
 
+    it('tells apart, in the filter and in the column, two entries that share their name', () => {
+      const lear = (format: string) => ({ format, credential_metadata: { claims: [], display: [{ name: 'LEAR Empleado', locale: 'es' }] } });
+      configurations.set({
+        ...CONFIGURATIONS,
+        'learcredential.employee.sd.1': lear('dc+sd-jwt'),
+        'learcredential.employee.w3c.4': lear('jwt_vc_json'),
+      } as Record<string, CredentialConfigurationDto>);
+
+      const labels = component.entryOptions().map(option => option.label);
+
+      expect(labels).toEqual(expect.arrayContaining(['LEAR Empleado · SD-JWT VC', 'LEAR Empleado · W3C VC']));
+      expect(labels).not.toContain('LEAR Empleado');
+      expect(component.entryLabel('learcredential.employee.w3c.4')).toBe('LEAR Empleado · W3C VC');
+      expect(component.entryLabel('doctor.sd.1')).toBe('Médico');
+    });
+
     it('combines the state and the entry', () => {
       component.onStatusFilterChange(['VALID']);
       component.onEntryFilterChange('doctor.sd.1');
