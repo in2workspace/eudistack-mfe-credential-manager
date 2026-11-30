@@ -1118,4 +1118,12 @@ describe('extendFields', () => {
     });
   });
 
+  // AC-13: from the platform tenant only to consult, a Draft offers no "Retirar".
+  it('offers no action to the platform administrator, a Draft included', () => {
+    mockAuthService.roleType.set(RoleType.SYSADMIN_READONLY);
+    service.credentialProcedureDetails$.set({ id: 'issuance-1', life_cycle_status: 'DRAFT', credential: { vc: {} } } as any);
+
+    expect(service.showWithdrawCredentialButton$()).toBe(false);
+    expect(service.showActionsButtonsContainer$()).toBe(false);
+  });
 });

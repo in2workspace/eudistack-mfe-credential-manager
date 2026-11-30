@@ -13,6 +13,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { distinctUntilChanged, exhaustMap, map, take, timer } from 'rxjs';
@@ -64,6 +65,7 @@ interface DrawerHistoryState {
         MatTable,
         MatColumnDef,
         MatFormFieldModule,
+        MatInputModule,
         MatHeaderCellDef,
         MatHeaderCell,
         MatIcon,
@@ -145,11 +147,16 @@ export class CredentialManagementComponent implements OnInit, AfterViewInit {
   });
 
   public readonly canWrite = computed(() => this.authService.roleType() !== RoleType.SYSADMIN_READONLY);
+  /**
+   * The platform administrator in the platform tenant, recognised by the read-only role `/api/v1/me` gives
+   * (design EUD-303 §8): every tenant, read only, search by name only (FR-15).
+   */
+  public readonly isPlatform = computed(() => this.authService.roleType() === RoleType.SYSADMIN_READONLY);
   /** The scope spans several organizations (FR-02): `/api/v1/me` does not say it, so TENANT_ADMIN of a multi_org tenant. */
   public readonly isAdminOrganizationIdentifier = computed(() =>
     this.authService.roleType() === RoleType.TENANT_ADMIN && this.authService.tenantType() === 'multi_org'
   );
-  protected readonly hasTenantColumn = computed(() => this.rows().some(row => !!row.tenant));
+  protected readonly hasTenantColumn = computed(() => this.isPlatform() || this.rows().some(row => !!row.tenant));
 
   public readonly displayedColumns = computed<string[]>(() => {
     const columns: string[] = [];
@@ -184,8 +191,12 @@ export class CredentialManagementComponent implements OnInit, AfterViewInit {
 
   public ngOnInit() {
     this.signInAgainWhenTheSessionExpires();
-    this.loadMetadata();
-    this.loadSearchIdentifiers();
+    // The catalogue of each tenant is only read from that tenant: the platform shows the technical id of each
+    // entry and searches by name only, so it reads neither the catalogue nor the metadata here (AD-7, FR-15).
+    if (!this.isPlatform()) {
+      this.loadMetadata();
+      this.loadSearchIdentifiers();
+    }
     this.listState.reload(this.mode);
     this.syncDrawerWithUrl();
     this.refreshOnCredentialAction();
@@ -226,6 +237,11 @@ export class CredentialManagementComponent implements OnInit, AfterViewInit {
     this.listState.setEntry(this.mode, entry);
   }
 
+  /** Applied on Enter or when the field loses the focus; blank means every tenant (decision D2 of the plan). */
+  public onTenantFilterChange(tenant: string): void {
+    this.listState.setTenant(this.mode, tenant);
+  }
+
   public onSearch(criterion: IssuanceSearchCriterion): void {
     this.listState.search(this.mode, criterion);
   }
@@ -246,7 +262,9 @@ export class CredentialManagementComponent implements OnInit, AfterViewInit {
     this.listState.retry(this.mode);
   }
 
+  /** An entry by the name of the metadata; from the platform, by its technical id (FR-15). */
   public entryLabel(configId: string): string {
+    if (this.isPlatform()) return configId;
     return this.metadataService.getDisplayName(configId, this.currentLang()) ?? configId;
   }
 

@@ -293,6 +293,9 @@
       "direct": "Directa"
     },
     "listFilters": {
+      "tenant": "Tenant",
+      "allTenants": "Tots",
+      "clearTenant": "Treure el filtre de tenant",
       "status": "Estat",
       "statusDefault": "Estat: tots menys Retirada",
       "entry": "Entrada",

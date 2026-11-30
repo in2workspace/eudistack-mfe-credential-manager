@@ -969,7 +969,7 @@ describe('CredentialManagementComponent', () => {
       const reloaded = TestBed.inject(CredentialListStateService).view('main');
 
       expect(reloaded.search()).toBeNull();
-      expect(reloaded.filters()).toEqual({ statuses: [], entry: null });
+      expect(reloaded.filters()).toEqual({ statuses: [], entry: null, tenant: null });
     });
   });
 
@@ -1047,6 +1047,103 @@ describe('CredentialManagementComponent', () => {
       queryParamMap$.next(convertToParamMap({ id: ID }));
 
       expect(open.mock.calls[0][1]!.data as CredentialDetailsDrawerData).toEqual({ procedureId: ID, readOnly: true });
+    });
+  });
+
+  // AC-13, FR-15: the platform administrator in the platform tenant, read only.
+  describe('platform tenant (AC-13)', () => {
+    let platform: CredentialManagementComponent;
+    let platformFixture: ComponentFixture<CredentialManagementComponent>;
+    const platformEl = (selector: string): HTMLElement | null => platformFixture.nativeElement.querySelector(selector);
+    const platformHeaders = (): string[] =>
+      Array.from(platformFixture.nativeElement.querySelectorAll('th') as NodeListOf<HTMLElement>).map(th => th.textContent!.trim());
+    const answerPlatform = (list: IssuanceList): void => {
+      const response = calls[calls.length - 1].response;
+      response.next(list);
+      response.complete();
+      platformFixture.detectChanges();
+    };
+
+    beforeEach(() => {
+      fixture.destroy();
+      calls = [];
+      metadataService.loadMetadata.mockClear();
+      (TestBed.inject(AttestationCatalogService).searchIdentifierNames as jest.Mock).mockClear();
+      configurations.set(null);
+      authService.roleType.set(RoleType.SYSADMIN_READONLY);
+      platformFixture = TestBed.createComponent(CredentialManagementComponent);
+      platform = platformFixture.componentInstance;
+      platformFixture.detectChanges();
+    });
+
+    it('is recognised by the read-only role', () => {
+      expect(platform.isPlatform()).toBe(true);
+      expect(platform.canWrite()).toBe(false);
+    });
+
+    it('reads neither the catalogue nor the metadata of a tenant', () => {
+      expect(TestBed.inject(AttestationCatalogService).searchIdentifierNames).not.toHaveBeenCalled();
+      expect(metadataService.loadMetadata).not.toHaveBeenCalled();
+    });
+
+    it('shows every tenant with the tenant column and each entry by its technical id', () => {
+      configurations.set(CONFIGURATIONS);
+      answerPlatform({ issuances: [summary({ tenant: 'sandbox' }), summary({ id: 'b', tenant: 'red-logistica', credential_configuration_id: 'label.w3c.1' })], next_cursor: null });
+
+      expect(calls[0].filters.tenant).toBeUndefined();
+      expect(platformHeaders()[0]).toBe('credentialManagement.columns.tenant');
+      const entries = Array.from(platformFixture.nativeElement.querySelectorAll('td.mat-column-entry') as NodeListOf<HTMLElement>).map(td => td.textContent!.trim());
+      expect(entries).toEqual(['doctor.sd.1', 'label.w3c.1']);
+    });
+
+    it('shows the tenant column even before any row arrives', () => {
+      expect(platform.displayedColumns()[0]).toBe('tenant');
+    });
+
+    it('filters by one tenant on Enter and by every tenant once the field is blank (decision D2)', () => {
+      const input = platformEl('#tenant-filter') as HTMLInputElement;
+      expect(input.getAttribute('maxlength')).toBe('63');
+
+      input.value = 'sandbox';
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+      platformFixture.detectChanges();
+
+      expect(calls[calls.length - 1].filters.tenant).toBe('sandbox');
+
+      (platformEl('#tenant-filter-clear') as HTMLButtonElement).click();
+      platformFixture.detectChanges();
+
+      expect(calls[calls.length - 1].filters.tenant).toBeUndefined();
+    });
+
+    it('applies the tenant when the field loses the focus', () => {
+      const input = platformEl('#tenant-filter') as HTMLInputElement;
+      input.value = 'sandbox';
+      input.dispatchEvent(new Event('blur'));
+
+      expect(calls[calls.length - 1].filters.tenant).toBe('sandbox');
+    });
+
+    it('offers no entry filter and searches by name only', () => {
+      expect(platformEl('#entry-filter')).toBeNull();
+      expect(platformEl('#search-by')).toBeNull();
+
+      const search = platformEl('#search-input') as HTMLInputElement;
+      search.value = 'garcia';
+      search.dispatchEvent(new Event('input'));
+      platformFixture.detectChanges();
+      (platformEl('#search-submit') as HTMLButtonElement).click();
+
+      expect(calls[calls.length - 1].kind).toBe('search');
+      expect(calls[calls.length - 1].criterion).toEqual({ subject: 'garcia' });
+    });
+
+    it('shows no "Emitir" anywhere, not even in the empty state', () => {
+      answerPlatform({ issuances: [], next_cursor: null });
+
+      expect(platformEl('#create-button')).toBeNull();
+      expect(platformEl('#admin-button')).toBeNull();
+      expect(platformEl('#empty-state-create-btn')).toBeNull();
     });
   });
 });

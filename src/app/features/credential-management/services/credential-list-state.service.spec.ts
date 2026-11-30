@@ -113,7 +113,7 @@ describe('CredentialListStateService', () => {
 
       service.clearFilters('main');
 
-      expect(service.view('main').filters()).toEqual({ statuses: [], entry: null });
+      expect(service.view('main').filters()).toEqual({ statuses: [], entry: null, tenant: null });
       expect(service.view('main').hasActiveFilters()).toBe(false);
       expect(calls[2].filters).toEqual({ life_cycle_status: MAIN_VIEW_DEFAULT_STATUSES, credential_configuration_id: undefined });
     });
@@ -133,7 +133,7 @@ describe('CredentialListStateService', () => {
       service.reload('archived');
 
       expect(calls[1].filters.life_cycle_status).toEqual(['ARCHIVED']);
-      expect(service.view('archived').filters()).toEqual({ statuses: [], entry: null });
+      expect(service.view('archived').filters()).toEqual({ statuses: [], entry: null, tenant: null });
       expect(service.view('main').filters().statuses).toEqual(['VALID']);
     });
   });
@@ -351,6 +351,65 @@ describe('CredentialListStateService', () => {
       service.search('main', byName);
 
       expect(calls[0].response.observed).toBe(false);
+    });
+  });
+
+  // FR-15: the platform administrator filters by one tenant or sees every tenant.
+  describe('tenant (platform tenant)', () => {
+    it('asks every tenant until one is chosen', () => {
+      service.reload('main');
+
+      expect(calls[0].filters.tenant).toBeUndefined();
+    });
+
+    it('asks only the chosen tenant, trimmed, and counts it as an active filter', () => {
+      service.setTenant('main', '  sandbox ');
+
+      expect(calls[0].filters.tenant).toBe('sandbox');
+      expect(calls[0].cursor).toBeUndefined();
+      expect(service.view('main').filters().tenant).toBe('sandbox');
+      expect(service.view('main').hasActiveFilters()).toBe(true);
+    });
+
+    it('sends the tenant with a search too', () => {
+      service.setTenant('main', 'sandbox');
+
+      service.search('main', { subject: 'garcia' });
+
+      expect(calls[1].kind).toBe('search');
+      expect(calls[1].filters.tenant).toBe('sandbox');
+    });
+
+    it('takes a blank tenant as every tenant', () => {
+      service.setTenant('main', 'sandbox');
+
+      service.setTenant('main', '   ');
+
+      expect(calls[1].filters.tenant).toBeUndefined();
+      expect(service.view('main').filters().tenant).toBeNull();
+    });
+
+    it('asks nothing again when the tenant does not change', () => {
+      service.setTenant('main', 'sandbox');
+
+      service.setTenant('main', 'sandbox ');
+
+      expect(calls).toHaveLength(1);
+    });
+
+    it('goes back to every tenant when the filters are cleared', () => {
+      service.setTenant('main', 'sandbox');
+
+      service.clearFilters('main');
+
+      expect(calls[1].filters.tenant).toBeUndefined();
+    });
+
+    it('keeps the tenant of each view apart', () => {
+      service.setTenant('main', 'sandbox');
+      service.reload('archived');
+
+      expect(calls[1].filters).toEqual({ life_cycle_status: ['ARCHIVED'] });
     });
   });
 });

@@ -21,6 +21,8 @@ export type IssuanceListPhase = 'idle' | 'loading' | 'loadingMore' | 'ready' | '
 export interface IssuanceListFilters {
   statuses: readonly IssuanceLifeCycleStatus[];
   entry: string | null;
+  /** Only from the platform tenant (FR-15): one tenant, or null for every tenant. */
+  tenant: string | null;
 }
 
 /** Main view by default: every state but Withdrawn and Archived (PRD EUD-303 §5). */
@@ -31,7 +33,7 @@ export const MAIN_VIEW_DEFAULT_STATUSES: readonly IssuanceLifeCycleStatus[] =
 export const MAIN_VIEW_FILTERABLE_STATUSES: readonly IssuanceLifeCycleStatus[] =
   ISSUANCE_LIFE_CYCLE_STATUSES.filter(status => status !== 'ARCHIVED');
 
-const NO_FILTERS: IssuanceListFilters = { statuses: [], entry: null };
+const NO_FILTERS: IssuanceListFilters = { statuses: [], entry: null, tenant: null };
 
 /** Read-only view of the state of one mode, for the list component. */
 export interface IssuanceListView {
@@ -63,8 +65,8 @@ class ModeState implements IssuanceListView {
   public readonly phase = signal<IssuanceListPhase>('idle');
   public readonly error = signal<IssuanceMessage | null>(null);
   public readonly hasActiveFilters = computed(() => {
-    const { statuses, entry } = this.filters();
-    return statuses.length > 0 || entry !== null;
+    const { statuses, entry, tenant } = this.filters();
+    return statuses.length > 0 || entry !== null || tenant !== null;
   });
   public readonly search = signal<IssuanceSearchCriterion | null>(null);
   public readonly noResultsKey = signal<string | null>(null);
@@ -114,6 +116,17 @@ export class CredentialListStateService {
   public setEntry(mode: IssuanceListMode, entry: string | null): void {
     const state = this.states[mode];
     state.filters.update(filters => ({ ...filters, entry: entry || null }));
+    this.requestFirstPage(state);
+  }
+
+  /** The tenant whose processes the platform administrator sees; blank means every tenant (FR-15). */
+  public setTenant(mode: IssuanceListMode, tenant: string | null): void {
+    const state = this.states[mode];
+    const value = tenant?.trim() || null;
+    if (value === state.filters().tenant) {
+      return;
+    }
+    state.filters.update(filters => ({ ...filters, tenant: value }));
     this.requestFirstPage(state);
   }
 
@@ -172,6 +185,7 @@ export class CredentialListStateService {
     return {
       life_cycle_status: statuses,
       credential_configuration_id: filters.entry ?? undefined,
+      tenant: filters.tenant ?? undefined,
     };
   }
 

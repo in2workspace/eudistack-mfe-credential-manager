@@ -294,6 +294,9 @@
       "direct": "Directa"
     },
     "listFilters": {
+      "tenant": "Tenant",
+      "allTenants": "Todos",
+      "clearTenant": "Quitar el filtro de tenant",
       "status": "Estado",
       "statusDefault": "Estado: todos menos Retirada",
       "entry": "Entrada",
