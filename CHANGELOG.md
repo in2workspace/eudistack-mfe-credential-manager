@@ -20,7 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - **EUD-376 — The portal reads the new query contract only**: `issuances`, `id`, `life_cycle_status` and the other field names of the query API (design EUD-255 1.1), without the former `credential_procedures` response. Deploy together with the Issuer that serves it (EUD-270): first the Issuer, right after this portal.
-- **EUD-376 — Table columns**: entry, subject and email, status with the same icon and text as the detail, delivery, validity and creation date, in the order the API gives (last change first).
+- **EUD-376 — Table columns**: entry, subject and email, status with the same icon and text as the detail, delivery, validity and creation date, in the order the API gives (last change first). Each row opens the detail by click or from the keyboard (the row takes focus and Enter opens it), besides its eye button.
 - **EUD-376 — Withdraw and archive keep the detail open**: the panel shows the message of the answer above its header and, when the action was accepted or the process had already changed, reads the detail again; any other rejection keeps the state. Closing the panel after a change asks the list's first page again with the same filters. The confirmation dialog uses the wording of the wireframes and closes also when the action fails.
 - **EUD-376 — A failed detail no longer closes the panel**: it shows the message of the answer instead.
 - **EUD-376 — The new parts of the section wear the tenant's brand like the rest of the portal (EUD-341)**: search, tabs, filters, "Cargar más" and empty states use the accent on white, filled buttons the accent with its contrast colour, and the organization and entry tooltips open right below their text.

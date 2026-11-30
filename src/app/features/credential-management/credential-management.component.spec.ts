@@ -495,6 +495,24 @@ describe('CredentialManagementComponent', () => {
       expect(router.navigate).toHaveBeenCalledTimes(2);
     });
 
+    it('opens the detail from the keyboard: the row takes focus and Enter opens it', () => {
+      answer({ issuances: [summary()], next_cursor: null });
+      const row = el('tr.issuance-row') as HTMLElement;
+
+      expect(row.getAttribute('tabindex')).toBe('0');
+      row.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+
+      expect(router.navigate).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not open the detail twice when Enter is pressed on the eye button inside the row', () => {
+      answer({ issuances: [summary()], next_cursor: null });
+
+      (el('.view-details-btn') as HTMLButtonElement).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+
+      expect(router.navigate).not.toHaveBeenCalled();
+    });
+
     it('ignores a row carrying no id', () => {
       component.openCredentialDetails(summary({ id: '' }));
 
