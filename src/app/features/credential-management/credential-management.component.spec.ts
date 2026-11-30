@@ -358,8 +358,8 @@ describe('CredentialManagementComponent', () => {
       component.onEntryFilterChange('doctor.sd.1');
 
       expect(router.navigate).not.toHaveBeenCalled();
-      expect(sessionStorage.length).toBe(0);
-      expect(localStorage.length).toBe(0);
+      expect(sessionStorage).toHaveLength(0);
+      expect(localStorage).toHaveLength(0);
     });
   });
 
@@ -905,7 +905,7 @@ describe('CredentialManagementComponent', () => {
 
       const empty = el('#empty-state-search')!;
       expect(empty.textContent).toContain(key);
-      expect(empty.getAttribute('role')).toBe('status');
+      expect(empty.getAttribute('aria-live')).toBe('polite');
       expect(el('#list-error')).toBeNull();
       expect(el('#empty-state-no-credentials')).toBeNull();
       expect(el('#empty-state-no-matches')).toBeNull();

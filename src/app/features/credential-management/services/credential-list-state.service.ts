@@ -179,14 +179,17 @@ export class CredentialListStateService {
 
   /** What the API is asked for: the main view without a state filter asks for its default states. */
   private apiFilters(mode: IssuanceListMode, filters: IssuanceListFilters): IssuanceFilters {
-    const statuses = mode === 'archived'
-      ? (['ARCHIVED'] as const)
-      : filters.statuses.length ? filters.statuses : MAIN_VIEW_DEFAULT_STATUSES;
     return {
-      life_cycle_status: statuses,
+      life_cycle_status: this.apiStatuses(mode, filters),
       credential_configuration_id: filters.entry ?? undefined,
       tenant: filters.tenant ?? undefined,
     };
+  }
+
+  private apiStatuses(mode: IssuanceListMode, filters: IssuanceListFilters): readonly IssuanceLifeCycleStatus[] {
+    if (mode === 'archived') return ['ARCHIVED'];
+    if (filters.statuses.length) return filters.statuses;
+    return MAIN_VIEW_DEFAULT_STATUSES;
   }
 
   private requestFirstPage(state: ModeState): void {
