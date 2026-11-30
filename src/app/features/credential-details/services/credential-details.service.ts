@@ -1,6 +1,6 @@
 import { computed, DestroyRef, inject, Injectable, Injector, Signal, signal, WritableSignal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { filter, forkJoin, map, Observable, take, timer } from 'rxjs';
+import { filter, forkJoin, map, Observable } from 'rxjs';
 import { IssuanceQueryService } from 'src/app/core/services/issuance-query.service';
 import { IssuanceDetail, IssuanceLifeCycleStatus } from 'src/app/core/models/dto/issuance-query.dto';
 import { CredentialIssuerMetadataService } from 'src/app/core/services/credential-issuer-metadata.service';
@@ -11,6 +11,7 @@ import { ComponentPortal } from '@angular/cdk/portal';
 import { EvaluatedExtendedDetailsField, ViewModelSchema, EvaluatedViewModelSchema, DetailsField, EvaluatedDetailsField, CustomDetailsField, EvaluatedExtendedDetailsGroupField } from 'src/app/core/models/entity/lear-credential-details';
 import { LifeCycleStatusService } from 'src/app/shared/services/life-cycle-status.service';
 import { AuthService } from 'src/app/core/services/auth.service';
+import { SessionExpiryService } from 'src/app/core/services/session-expiry.service';
 import { RoleType } from 'src/app/core/models/enums/auth-rol-type.enum';
 import { CredentialActionsService, IssuanceActionOutcome } from './credential-actions.service';
 import { IssuanceMessage, toIssuanceMessage } from 'src/app/features/credential-management/helpers/issuance-query-error.helpers';
@@ -25,9 +26,6 @@ import { getCredentialTypeFamilyLabelKey } from 'src/app/core/helpers/credential
 import { CredentialFormat, FORMAT_LABEL_MAP } from 'src/app/core/models/entity/lear-credential-issuance';
 import { parseCredentialConfigurationId } from 'src/app/core/helpers/credential-configuration-id';
 import { FORMAT_FAMILY_LABEL_KEYS } from 'src/app/features/settings/catalog/catalog.models';
-
-/** Time the "session expired" message stays on screen before the sign-in starts (same as the list). */
-export const DETAIL_SESSION_EXPIRED_REDIRECT_MS = 3000;
 
 /**
  * The detail of the query API (contract of design EUD-255 1.1) ready for the panel: the process data as the
@@ -61,8 +59,6 @@ export class CredentialDetailsService {
   public loadError$ = signal<'missingCredential' | IssuanceMessage | undefined>(undefined);
   /** The message of the last action, shown above the header (design EUD-303 AD-5). */
   public actionNotice$ = signal<DetailNotice | null>(null);
-  /** True once a withdraw or archive may have changed the process while the panel is open. */
-  public changedByAction$ = signal(false);
   /** The archived view opens the detail without any action (design EUD-303 AD-6). */
   public readonly readOnlyView$ = signal(false);
   public lifeCycleStatus$ = computed<IssuanceLifeCycleStatus | undefined>(() => {
@@ -144,6 +140,7 @@ export class CredentialDetailsService {
   // its tenant, an organization administrator only lists its own, and the attestation content never
   // takes part (FR-07).
   private readonly authService = inject(AuthService);
+  private readonly sessionExpiry = inject(SessionExpiryService);
   private readonly canWrite = computed<boolean>(() =>
     this.authService.roleType() !== RoleType.SYSADMIN_READONLY && !this.readOnlyView$()
   );
@@ -331,7 +328,6 @@ export class CredentialDetailsService {
   private onActionOutcome(outcome: IssuanceActionOutcome): void {
     this.actionNotice$.set({ key: outcome.message.key, kind: outcome.accepted ? 'success' : 'error' });
     if (outcome.message.refreshDetail) {
-      this.changedByAction$.set(true);
       this.loadCredentialModels();
     }
     if (outcome.message.sessionExpired) {
@@ -339,10 +335,9 @@ export class CredentialDetailsService {
     }
   }
 
+  /** One sign-in for the list and the panel, with no endless redirect (see SessionExpiryService). */
   private signInAgain(): void {
-    timer(DETAIL_SESSION_EXPIRED_REDIRECT_MS)
-      .pipe(take(1), takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.authService.login());
+    this.sessionExpiry.expired();
   }
 
   private getProcedureId(): string{

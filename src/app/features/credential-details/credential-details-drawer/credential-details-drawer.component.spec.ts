@@ -11,6 +11,7 @@ import { LoaderService } from 'src/app/shared/services/loader.service';
 import { EvaluatedExtendedDetailsField } from 'src/app/core/models/entity/lear-credential-details';
 import { IssuanceLifeCycleStatus } from 'src/app/core/models/dto/issuance-query.dto';
 import { AuthService } from 'src/app/core/services/auth.service';
+import { SessionExpiryService } from 'src/app/core/services/session-expiry.service';
 import { RoleType } from 'src/app/core/models/enums/auth-rol-type.enum';
 import { StatusClass } from 'src/app/core/models/entity/lear-credential-management';
 import { CredentialDetailsService, CredentialFormatDisplay, DetailNotice, LoadedIssuanceDetail } from '../services/credential-details.service';
@@ -37,6 +38,7 @@ describe('CredentialDetailsDrawerComponent', () => {
   let notice$: WritableSignal<DetailNotice | null>;
   let loadError$: WritableSignal<unknown>;
   let authService: { roleType: WritableSignal<RoleType>; tenantType: WritableSignal<string> };
+  let sessionExpiry: { manualSignIn: WritableSignal<boolean>; signIn: jest.Mock };
 
   async function createComponent(
     data: CredentialDetailsDrawerData = { procedureId: 'the-id' }
@@ -55,6 +57,7 @@ describe('CredentialDetailsDrawerComponent', () => {
         { provide: CredentialActionsService, useValue: { actionCompleted$ } },
         { provide: LoaderService, useValue: { isLoading$: of(false) } },
         { provide: AuthService, useValue: authService },
+        { provide: SessionExpiryService, useValue: sessionExpiry },
       ],
     })
       .overrideComponent(CredentialDetailsDrawerComponent, {
@@ -101,6 +104,7 @@ describe('CredentialDetailsDrawerComponent', () => {
     notice$ = signal<DetailNotice | null>(null);
     loadError$ = signal<unknown>(undefined);
     authService = { roleType: signal(RoleType.LEAR), tenantType: signal('simple') };
+    sessionExpiry = { manualSignIn: signal(false), signIn: jest.fn() };
 
     detailsService = {
       credential$,
@@ -318,6 +322,21 @@ describe('CredentialDetailsDrawerComponent', () => {
     const error: HTMLElement = fixture.nativeElement.querySelector('#drawer-detail-error');
     expect(error.textContent).toContain('credentialManagement.messages.detail.internalError');
     expect(error.getAttribute('role')).toBe('alert');
+  });
+
+  // AC-16 with the loop guard: an expiry right after a sign-in is offered as a button, not redirected again.
+  it('offers "Iniciar sesión" only when the expiry repeats right after a sign-in', async () => {
+    await createComponent();
+    expect(fixture.nativeElement.querySelector('#drawer-sign-in')).toBeNull();
+
+    sessionExpiry.manualSignIn.set(true);
+    fixture.detectChanges();
+    const signIn: HTMLButtonElement = fixture.nativeElement.querySelector('#drawer-sign-in');
+    expect(signIn.textContent).toContain('credentialManagement.messages.signIn');
+
+    signIn.click();
+
+    expect(sessionExpiry.signIn).toHaveBeenCalledTimes(1);
   });
 
   it('stays open with a message when the procedure carries no credential', async () => {

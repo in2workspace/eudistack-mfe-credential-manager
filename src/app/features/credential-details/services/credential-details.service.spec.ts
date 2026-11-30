@@ -56,6 +56,8 @@ describe('CredentialDetailsService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    // SessionExpiryService remembers its last sign-in in sessionStorage: each test starts without one.
+    sessionStorage.clear();
     mockCredentialActionsService.openWithdrawCredentialDialog.mockReturnValue(EMPTY);
     mockCredentialActionsService.openArchiveCredentialDialog.mockReturnValue(EMPTY);
     // Some tests switch the shared role to read only: each test starts from a role that can write.
@@ -1062,7 +1064,6 @@ describe('extendFields', () => {
       expect(mockCredentialActionsService.openWithdrawCredentialDialog).toHaveBeenCalledWith('issuance-1');
       expect(service.actionNotice$()).toEqual({ key: 'credentialManagement.messages.actions.withdrawn', kind: 'success' });
       expect(reload).toHaveBeenCalledTimes(1);
-      expect(service.changedByAction$()).toBe(true);
     });
 
     it('shows "already done" and reads the detail again (AC-10)', () => {
@@ -1082,7 +1083,6 @@ describe('extendFields', () => {
 
       expect(service.actionNotice$()).toEqual({ key: 'credentialManagement.messages.actions.forbidden', kind: 'error' });
       expect(reload).not.toHaveBeenCalled();
-      expect(service.changedByAction$()).toBe(false);
       expect(service.lifeCycleStatus$()).toBe('DRAFT');
     });
 
@@ -1116,6 +1116,26 @@ describe('extendFields', () => {
       service.credentialProcedureDetails$.set({ id: 'issuance-1', life_cycle_status: 'EXPIRED', credential: { vc: {} } } as any);
       expect(service.showArchiveCredentialButton$()).toBe(false);
     });
+  });
+
+  // ES-06: the detail is really read again (nothing stubbed between the action and the query client), and fails.
+  it('keeps the message of an accepted action when reading the detail again fails, and shows why (ES-06)', () => {
+    service.procedureId$.set('issuance-1');
+    service.credentialProcedureDetails$.set({ id: 'issuance-1', life_cycle_status: 'DRAFT', credential: { vc: {} } } as any);
+    mockIssuanceQueryService.detail.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 500, error: { type: 'internal_error' } }))
+    );
+    mockCredentialActionsService.openWithdrawCredentialDialog.mockReturnValue(of({
+      action: 'withdraw',
+      accepted: true,
+      message: { key: 'credentialManagement.messages.actions.withdrawn', refreshDetail: true, sessionExpired: false, noResults: false },
+    } satisfies IssuanceActionOutcome));
+
+    service.openWithdrawCredentialDialog();
+
+    expect(mockIssuanceQueryService.detail).toHaveBeenCalledWith('issuance-1');
+    expect(service.actionNotice$()).toEqual({ key: 'credentialManagement.messages.actions.withdrawn', kind: 'success' });
+    expect(service.loadError$()).toEqual(expect.objectContaining({ key: 'credentialManagement.messages.detail.internalError' }));
   });
 
   // AC-13: from the platform tenant only to consult, a Draft offers no "Retirar".

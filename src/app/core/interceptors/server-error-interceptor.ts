@@ -49,9 +49,9 @@ export class ServeErrorInterceptor implements HttpInterceptor {
         }
         // The attestation section reads the attestation catalogue only for its search identifiers: without them
         // it offers no search by identifier and keeps the rest (design EUD-303 AD-7), so a failure is not an error
-        // for the person.
+        // for the person. Logged like the query API: status and problem type only, never the answer (SEC-23).
         if (this.isAttestationCatalogRead(request)) {
-          this.logHandledSilentlyError(error);
+          this.logIssuanceQueryError(error);
           return throwError(() => error);
         }
         // The attestation list (GET /api/v1/issuances) and its search (POST /api/v1/issuances/search) show the

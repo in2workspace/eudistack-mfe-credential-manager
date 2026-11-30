@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
-import { CredentialManagementComponent, SESSION_EXPIRED_REDIRECT_MS } from './credential-management.component';
+import { CredentialManagementComponent } from './credential-management.component';
+import { SESSION_EXPIRED_REDIRECT_KEY, SESSION_EXPIRED_REDIRECT_MS } from 'src/app/core/services/session-expiry.service';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { Router, ActivatedRoute, RouterModule, convertToParamMap, ParamMap } from '@angular/router';
 import { AuthService } from 'src/app/core/services/auth.service';
@@ -69,6 +70,8 @@ describe('CredentialManagementComponent', () => {
     Array.from(fixture.nativeElement.querySelectorAll('th') as NodeListOf<HTMLElement>).map(th => th.textContent!.trim());
 
   beforeEach(async () => {
+    // SessionExpiryService remembers its last sign-in in sessionStorage: each test starts without one.
+    sessionStorage.clear();
     calls = [];
     catalogNames = new Subject<string[]>();
     queryParamMap$ = new BehaviorSubject(convertToParamMap({}));
@@ -450,6 +453,23 @@ describe('CredentialManagementComponent', () => {
       fail(401, 'invalid_token');
 
       tick(SESSION_EXPIRED_REDIRECT_MS);
+
+      expect(authService.login).toHaveBeenCalledTimes(1);
+    }));
+
+    it('does not redirect again right after a sign-in: it offers "Iniciar sesión" instead', fakeAsync(() => {
+      sessionStorage.setItem(SESSION_EXPIRED_REDIRECT_KEY, String(Date.now()));
+
+      fail(401, 'authentication_error');
+      tick(SESSION_EXPIRED_REDIRECT_MS * 3);
+      fixture.detectChanges();
+
+      expect(authService.login).not.toHaveBeenCalled();
+      expect(el('#list-error')!.textContent).toContain('credentialManagement.messages.sessionExpired');
+      const signIn = el('#list-sign-in') as HTMLButtonElement;
+      expect(signIn.textContent).toContain('credentialManagement.messages.signIn');
+
+      signIn.click();
 
       expect(authService.login).toHaveBeenCalledTimes(1);
     }));

@@ -16,7 +16,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { distinctUntilChanged, exhaustMap, map, take, timer } from 'rxjs';
+import { distinctUntilChanged, map, take } from 'rxjs';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatIcon } from '@angular/material/icon';
 import { FilterOption } from 'src/app/core/models/entity/lear-credential-management';
@@ -28,6 +28,7 @@ import { FilterDropdownComponent } from 'src/app/shared/components/filter-dropdo
 import { IssuanceLifeCycleStatus, IssuanceSearchCriterion, IssuanceSummary } from 'src/app/core/models/dto/issuance-query.dto';
 import { CredentialIssuerMetadataService } from 'src/app/core/services/credential-issuer-metadata.service';
 import { AttestationCatalogService } from 'src/app/core/services/attestation-catalog.service';
+import { SessionExpiryService } from 'src/app/core/services/session-expiry.service';
 import { IssuanceSearchComponent } from './components/issuance-search/issuance-search.component';
 import { entryDisplayNames } from './helpers/entry-names.helpers';
 import {
@@ -43,9 +44,6 @@ const NOT_RETRYABLE_KEYS = new Set([
   'credentialManagement.messages.search.rateLimited',
   'credentialManagement.messages.search.invalidRequest',
 ]);
-
-/** Time the "session expired" message stays on screen before the sign-in starts. */
-export const SESSION_EXPIRED_REDIRECT_MS = 3000;
 
 /** History state of a drawer entry the list pushed itself, so the list entry sits right below it. */
 interface DrawerHistoryState {
@@ -104,6 +102,9 @@ export class CredentialManagementComponent implements OnInit, AfterViewInit {
   private readonly dialog = inject(MatDialog);
   private readonly route = inject(ActivatedRoute);
   private readonly credentialActions = inject(CredentialActionsService);
+  private readonly sessionExpiry = inject(SessionExpiryService);
+  /** The expiry repeated right after an automatic sign-in: the alert offers the sign-in as a button. */
+  public readonly manualSignIn = this.sessionExpiry.manualSignIn;
   private readonly statusService = inject(LifeCycleStatusService);
   private readonly translate = inject(TranslateService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -288,15 +289,16 @@ export class CredentialManagementComponent implements OnInit, AfterViewInit {
     return this.statusService.getStatusLabelKey(status);
   }
 
-  /** An expired session shows its message for a moment and then goes to sign in again, once (PRD §5). */
+  /** An expired session shows its message for a moment and then goes to sign in again, once (PRD §5, AC-16). */
   private signInAgainWhenTheSessionExpires(): void {
     this.listState.sessionExpired$
-      .pipe(
-        exhaustMap(() => timer(SESSION_EXPIRED_REDIRECT_MS)),
-        take(1),
-        takeUntilDestroyed(this.destroyRef)
-      )
-      .subscribe(() => this.authService.login());
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.sessionExpiry.expired());
+  }
+
+  /** The sign-in offered as a button when the expiry repeats right after an automatic one. */
+  public signIn(): void {
+    this.sessionExpiry.signIn();
   }
 
   private loadSearchIdentifiers(): void {

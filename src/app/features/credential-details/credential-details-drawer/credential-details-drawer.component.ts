@@ -12,6 +12,7 @@ import { LocalizedDatePipe } from 'src/app/shared/pipes/localized-date.pipe';
 import { LoaderService } from 'src/app/shared/services/loader.service';
 import { LifeCycleStatusService } from 'src/app/shared/services/life-cycle-status.service';
 import { AuthService } from 'src/app/core/services/auth.service';
+import { SessionExpiryService } from 'src/app/core/services/session-expiry.service';
 import { RoleType } from 'src/app/core/models/enums/auth-rol-type.enum';
 import { IssuanceLifeCycleStatus } from 'src/app/core/models/dto/issuance-query.dto';
 import { EvaluatedExtendedDetailsField } from 'src/app/core/models/entity/lear-credential-details';
@@ -84,6 +85,9 @@ export class CredentialDetailsDrawerComponent implements OnInit {
   private readonly loader = inject(LoaderService);
   private readonly statusService = inject(LifeCycleStatusService);
   private readonly authService = inject(AuthService);
+  private readonly sessionExpiry = inject(SessionExpiryService);
+  /** The expiry repeated right after an automatic sign-in: the panel offers the sign-in as a button. */
+  public readonly manualSignIn$ = this.sessionExpiry.manualSignIn;
 
   public constructor() {
     this.isLoading$ = this.loader.isLoading$;
@@ -123,6 +127,10 @@ export class CredentialDetailsDrawerComponent implements OnInit {
       const status = this.lifeCycleStatus$();
       return status ? this.statusService.getStatusLabelKey(status) : undefined;
     });
+  }
+
+  public signIn(): void {
+    this.sessionExpiry.signIn();
   }
 
   public isPowersSection(section: EvaluatedExtendedDetailsField): boolean {

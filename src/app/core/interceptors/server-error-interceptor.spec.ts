@@ -390,6 +390,19 @@ it('should handle errors silently for IAM endpoint and rethrow error', done => {
       expect(dialogServiceSpy.openErrorInfoDialog).not.toHaveBeenCalled();
     });
 
+    it('logs only the status and the problem type of a failed read, never the answer (SEC-23)', () => {
+      const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+      const httpErrorResponse = new HttpErrorResponse({
+        status: 500, statusText: 'Server Error', url, error: { type: 'internal_error', detail: 'catalogue of tenant sandbox unreadable' },
+      });
+      httpHandler.handle.mockReturnValue(throwError(() => httpErrorResponse));
+
+      interceptor.intercept({ url, method: 'GET' } as HttpRequest<any>, httpHandler).subscribe({ error: () => undefined });
+
+      expect(consoleError).toHaveBeenCalledWith('Handled silently (query API):', 500, 'internal_error');
+      expect(JSON.stringify(consoleError.mock.calls)).not.toContain('unreadable');
+    });
+
     it('still shows the dialog for a failed write to the catalogue, which this section never makes', () => {
       const httpErrorResponse = new HttpErrorResponse({ status: 500, statusText: 'Server Error', url });
       httpHandler.handle.mockReturnValue(throwError(() => httpErrorResponse));
