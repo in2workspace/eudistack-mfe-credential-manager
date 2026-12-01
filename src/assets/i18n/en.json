@@ -349,6 +349,7 @@
     "VerifiableCertification": "Verifiable Certification",
     "doctorid.sd.1": "Doctor ID",
     "emptyState": {
+      "noMatchesLoaded": "No matches in what is loaded. Press “Load more” to keep looking.",
       "title": "No credentials yet",
       "description": "Create your first credential to get started.",
       "action": "Create Credential",
@@ -706,6 +707,7 @@
   },
   "sort": {
     "label": "Sort by:",
+    "recentlyUpdated": "Recently updated",
     "recentlyAdded": "Recently added",
     "oldestAdded": "Oldest added",
     "subjectAsc": "Subject (A-Z)",
@@ -724,7 +726,8 @@
     "noOptions": "No options",
     "credentialType": "Credential type",
     "credentialStatus": "Credential status",
-    "resultsCount": "{{count}} results"
+    "resultsCount": "{{count}} results",
+    "resultsCountMore": "{{count}}+ results"
   },
   "audit": {
     "title": "Audit",

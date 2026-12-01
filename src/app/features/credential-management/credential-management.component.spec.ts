@@ -198,13 +198,13 @@ describe('CredentialManagementComponent', () => {
       expect(el('.table-container')).toBeNull();
     });
 
-    it('shows the columns it had before the query API, the most recent first', () => {
+    it('shows the columns it had before the query API, in the order of the API', () => {
       answer({ issuances: [summary({ id: 'b', subject: 'Zoe', created: '2026-01-01T00:00:00Z' }), summary({ id: 'a', subject: 'Ana', created: '2026-06-01T00:00:00Z' })], next_cursor: null });
 
       const rows = fixture.nativeElement.querySelectorAll('tr.mat-mdc-row') as NodeListOf<HTMLElement>;
       expect(rows).toHaveLength(2);
-      expect(rows[0].textContent).toContain('Ana');
-      expect(rows[1].textContent).toContain('Zoe');
+      expect(rows[0].textContent).toContain('Zoe');
+      expect(rows[1].textContent).toContain('Ana');
       expect(headers()).toEqual([
         'credentialManagement.organizationId',
         'credentialManagement.subject',
@@ -391,14 +391,33 @@ describe('CredentialManagementComponent', () => {
         next_cursor: null,
       });
 
+      // By default, the order of the API (last change first): nothing is sorted in the browser.
+      expect(component.rows().map(row => row.id)).toEqual(['old', 'new']);
+      expect(component.sortOption()).toBe('recentlyUpdated');
+
+      component.onSortOptionChange('recentlyAdded');
       expect(component.rows().map(row => row.id)).toEqual(['new', 'old']);
-      expect(component.sortOption()).toBe('recentlyAdded');
 
       component.onSortOptionChange('subjectDesc');
       expect(component.rows().map(row => row.id)).toEqual(['old', 'new']);
 
       component.onTableSortChange({ active: 'expires', direction: 'asc' });
       expect(component.sortOption()).toBeNull();
+
+      // A header clicked until it has no direction goes back to the order of the API.
+      component.onTableSortChange({ active: 'subject', direction: '' });
+      expect(component.sortOption()).toBe('recentlyUpdated');
+      expect(component.rows().map(row => row.id)).toEqual(['old', 'new']);
+    });
+
+    it('keeps the rows already read on top when "Cargar más" adds a page (order of the API by default)', () => {
+      TestBed.inject(CredentialActionsService).actionCompleted$.next();
+      answer({ issuances: [summary({ id: 'a', created: '2026-01-01T00:00:00Z' })], next_cursor: 'c2' });
+
+      component.loadMore();
+      answer({ issuances: [summary({ id: 'b', created: '2026-09-01T00:00:00Z' })], next_cursor: null });
+
+      expect(component.rows().map(row => row.id)).toEqual(['a', 'b']);
     });
 
     it.each([
@@ -437,6 +456,58 @@ describe('CredentialManagementComponent', () => {
 
       expect(component.sortState()).toEqual({ active: 'issued', direction: 'asc' });
       expect(component.sortOption()).toBe('oldestAdded');
+    });
+
+    it('keeps the chosen organization among the options when the new rows have none of it', () => {
+      TestBed.inject(CredentialActionsService).actionCompleted$.next();
+      answer({ issuances: [summary({ id: 'a', organization_identifier: 'VATES-A' })], next_cursor: null });
+      component.onOrganizationFilterChange(['VATES-A']);
+
+      component.onStatusFilterChange(['REVOKED']);
+      answer({ issuances: [summary({ id: 'b', organization_identifier: 'VATES-B' })], next_cursor: null });
+
+      expect(component.organizationOptions().map(option => option.value)).toEqual(['VATES-A', 'VATES-B']);
+      expect(component.selectedOrganizations()).toEqual(['VATES-A']);
+    });
+
+    it('says the organization filter hides every row, with "Limpiar filtro", before the search message', () => {
+      TestBed.inject(CredentialActionsService).actionCompleted$.next();
+      answer({ issuances: [summary({ id: 'a', organization_identifier: 'VATES-A' })], next_cursor: null });
+      component.onOrganizationFilterChange(['VATES-A']);
+      component.onSearch({ subject: 'garcia' });
+      answer({ issuances: [summary({ id: 'b', organization_identifier: 'VATES-B' })], next_cursor: null });
+
+      expect(el('#empty-state-search')).toBeNull();
+      expect(el('#empty-state-no-matches')).not.toBeNull();
+
+      (el('#empty-state-clear-filters-btn') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      expect(component.selectedOrganizations()).toEqual([]);
+      expect(component.rows().map(row => row.id)).toEqual(['b']);
+    });
+
+    it('says that nothing of the organization is in what is loaded yet while the API has more pages', () => {
+      TestBed.inject(CredentialActionsService).actionCompleted$.next();
+      answer({ issuances: [summary({ id: 'a', organization_identifier: 'VATES-A' })], next_cursor: 'c2' });
+
+      component.onOrganizationFilterChange(['VATES-B']);
+      fixture.detectChanges();
+
+      expect(el('#empty-state-no-matches-loaded')!.textContent).toContain('credentialManagement.emptyState.noMatchesLoaded');
+      expect(el('#empty-state-no-matches')).toBeNull();
+      expect(el('#load-more-btn')).not.toBeNull();
+    });
+
+    it('counts what is loaded as a lower bound while the API has more pages', () => {
+      TestBed.inject(CredentialActionsService).actionCompleted$.next();
+      answer({ issuances: [summary({ id: 'a' })], next_cursor: 'c2' });
+      expect(el('.results-count')!.textContent).toContain('filters.resultsCountMore');
+
+      component.loadMore();
+      answer({ issuances: [summary({ id: 'b' })], next_cursor: null });
+      expect(el('.results-count')!.textContent).not.toContain('filters.resultsCountMore');
+      expect(el('.results-count')!.textContent).toContain('filters.resultsCount');
     });
 
     it('shows "No hay atestaciones con estos filtros" with "Quitar filtros" when they leave nothing, not as an error', () => {

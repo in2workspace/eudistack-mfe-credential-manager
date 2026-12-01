@@ -348,6 +348,7 @@
     "VerifiableCertification": "Verifiable Certification",
     "doctorid.sd.1": "Doctor ID",
     "emptyState": {
+      "noMatchesLoaded": "No hi ha coincidències en el que s’ha carregat. Prem «Carregar-ne més» per continuar cercant.",
       "title": "Encara no hi ha credencials",
       "description": "Crea la teva primera credencial per començar.",
       "action": "Crear Credencial",
@@ -705,6 +706,7 @@
   },
   "sort": {
     "label": "Ordenar per:",
+    "recentlyUpdated": "Actualitzades recentment",
     "recentlyAdded": "Afegides recentment",
     "oldestAdded": "Afegides fa més temps",
     "subjectAsc": "Subjecte (A-Z)",
@@ -723,6 +725,7 @@
     "noOptions": "Sense opcions",
     "credentialType": "Tipus de credencial",
     "credentialStatus": "Estat de la credencial",
-    "resultsCount": "{{count}} resultats"
+    "resultsCount": "{{count}} resultats",
+    "resultsCountMore": "{{count}}+ resultats"
   }
 }

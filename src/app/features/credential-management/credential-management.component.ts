@@ -54,10 +54,14 @@ interface DrawerHistoryState {
 /** The states the state filter offered before the query API (STG), in its order; the API resolves the choice. */
 const FILTERABLE_STATUSES: readonly IssuanceLifeCycleStatus[] = ['VALID', 'DRAFT', 'EXPIRED', 'REVOKED', 'WITHDRAWN', 'ARCHIVED'];
 
-type SortByOption = 'recentlyAdded' | 'oldestAdded' | 'subjectAsc' | 'subjectDesc';
+type SortByOption = 'recentlyUpdated' | 'recentlyAdded' | 'oldestAdded' | 'subjectAsc' | 'subjectDesc';
 
-/** Maps each SortByOption to the matSort column id + direction it drives. */
+/**
+ * Maps each SortByOption to the matSort column id + direction it drives. "recentlyUpdated" is the order of the API
+ * (last change first) and sorts nothing, so the pages "Cargar más" adds always go below the rows already read.
+ */
 const SORT_BY_OPTIONS: Record<SortByOption, { active: string; direction: SortDirection }> = {
+  recentlyUpdated: { active: '', direction: '' },
   recentlyAdded: { active: 'issued', direction: 'desc' },
   oldestAdded: { active: 'issued', direction: 'asc' },
   subjectAsc: { active: 'subject', direction: 'asc' },
@@ -137,12 +141,12 @@ export class CredentialManagementComponent implements OnInit, AfterViewInit {
 
   /** Organization filter and sort, as before the query API: over the rows loaded so far (the API has neither). */
   public readonly selectedOrganizations = signal<string[]>([]);
-  public readonly sortState = signal<Sort>({ active: 'issued', direction: 'desc' });
+  public readonly sortState = signal<Sort>({ active: '', direction: '' });
   /**
    * Currently selected "Sort by" option, kept in sync with the table's MatSort. null when the table is sorted by
    * a header in a way no option describes — the selector then shows its "Custom" placeholder.
    */
-  public readonly sortOption = signal<SortByOption | null>('recentlyAdded');
+  public readonly sortOption = signal<SortByOption | null>('recentlyUpdated');
   protected readonly sortByOptions = Object.keys(SORT_BY_OPTIONS) as SortByOption[];
 
   /** The rows shown: the loaded ones, narrowed by organization and sorted. */
@@ -169,15 +173,25 @@ export class CredentialManagementComponent implements OnInit, AfterViewInit {
   private readonly isEmptyPage = computed(() => this.view.phase() === 'ready' && this.rows().length === 0);
   /** Nothing in the scope at all: no filter, no search and the first page came back empty (FR-12). */
   public readonly isEmptyOrigin = computed(() => this.isEmptyPage() && !this.hasActiveFilters() && !this.search());
-  /** The filters leave nothing: shown as an empty state with "Quitar filtros", never as an error (FR-12). */
-  public readonly isEmptyFiltered = computed(() => this.isEmptyPage() && this.hasActiveFilters() && !this.search());
+  /** The organization filter, applied in the browser over the loaded rows, hides every one of them. */
+  private readonly isHiddenByOrganization = computed(() => this.isEmptyPage() && this.selectedOrganizations().length > 0);
+  /** Nothing of the chosen organization in what is loaded, but the API has more pages: "Cargar más" may find it. */
+  public readonly isEmptyInLoaded = computed(() => this.isHiddenByOrganization() && this.canLoadMore());
+  /**
+   * The filters leave nothing: shown as an empty state with "Limpiar filtro", never as an error (FR-12). The
+   * organization filter is told before the search message, so it can always be taken off.
+   */
+  public readonly isEmptyFiltered = computed(() =>
+    !this.isEmptyInLoaded() &&
+    (this.isHiddenByOrganization() || (this.isEmptyPage() && this.hasActiveFilters() && !this.search()))
+  );
   /**
    * A search with no results, said with the message of PRD §5 that fits and never as an error (FR-12, FR-13,
    * FR-14). The searched value is never part of it.
    */
   public readonly emptySearchKey = computed<string | null>(() => {
     const search = this.search();
-    if (!this.isEmptyPage() || !search) return null;
+    if (!this.isEmptyPage() || !search || this.selectedOrganizations().length > 0) return null;
     return this.view.noResultsKey()
       ?? ('subject' in search ? 'credentialManagement.messages.search.noMatchName' : 'credentialManagement.messages.search.noMatchIdentifier');
   });
@@ -201,7 +215,7 @@ export class CredentialManagementComponent implements OnInit, AfterViewInit {
 
   /** The organizations of the rows loaded so far. */
   public readonly organizationOptions = computed<FilterOption[]>(() =>
-    [...new Set(this.loadedRows().map(row => row.organization_identifier).filter(Boolean))]
+    [...new Set([...this.loadedRows().map(row => row.organization_identifier).filter(Boolean), ...this.selectedOrganizations()])]
       .sort((a, b) => a.localeCompare(b))
       .map(value => ({ value, label: value }))
   );
@@ -331,9 +345,11 @@ export class CredentialManagementComponent implements OnInit, AfterViewInit {
   /** Mirrors any table sort change (header click or selector) back into the "Sort by" selector. */
   public onTableSortChange(sort: Sort): void {
     this.sortState.set({ active: sort.active, direction: sort.direction });
-    const match = this.sortByOptions.find(option =>
-      SORT_BY_OPTIONS[option].active === sort.active && SORT_BY_OPTIONS[option].direction === sort.direction
-    );
+    const match = sort.direction === ''
+      ? 'recentlyUpdated'
+      : this.sortByOptions.find(option =>
+        SORT_BY_OPTIONS[option].active === sort.active && SORT_BY_OPTIONS[option].direction === sort.direction
+      );
     this.sortOption.set(match ?? null);
   }
 
