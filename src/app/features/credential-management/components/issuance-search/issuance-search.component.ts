@@ -1,11 +1,13 @@
 import { Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIcon } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TitleCasePipe } from '@angular/common';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { map } from 'rxjs';
 import { IssuanceSearchCriterion } from 'src/app/core/models/dto/issuance-query.dto';
 
 export type IssuanceSearchBy = 'identifier' | 'name';
@@ -22,14 +24,14 @@ const countWithoutSpaces = (text: string): number => text.replace(/\s/g, '').len
  * Search bar of the attestation section: by a business identifier of the person or by the person's name,
  * never both (PRD EUD-303 FR-13, FR-14).
  *
- * The search is sent only on "Buscar" or Enter (design AD-3): every search counts against the per-person
+ * The search is sent only on Enter or on the magnifier (design AD-3): every search counts against the per-person
  * search limit of the API. What is typed lives in this component and, once sent, in the section state only:
  * there is no form to submit, no route parameter and no browser autocomplete history (AD-2, SEC-26).
  */
 @Component({
   selector: 'app-issuance-search',
   standalone: true,
-  imports: [MatButtonModule, MatButtonToggleModule, MatFormFieldModule, MatIcon, MatInputModule, MatSelectModule, TranslatePipe],
+  imports: [MatButtonModule, MatFormFieldModule, MatIcon, MatInputModule, MatSelectModule, TitleCasePipe, TranslatePipe],
   templateUrl: './issuance-search.component.html',
   styleUrl: './issuance-search.component.scss',
 })
@@ -48,6 +50,9 @@ export class IssuanceSearchComponent implements OnInit {
   protected readonly text = signal('');
 
   private readonly translate = inject(TranslateService);
+  private readonly currentLang = toSignal(this.translate.onLangChange.pipe(map(event => event.lang)), {
+    initialValue: this.translate.currentLang,
+  });
   private readonly chosenBy = signal<IssuanceSearchBy | null>(null);
   private readonly chosenType = signal<string | null>(null);
 
@@ -61,7 +66,18 @@ export class IssuanceSearchComponent implements OnInit {
     const chosen = this.chosenType();
     return chosen && types.includes(chosen) ? chosen : types[0] ?? null;
   });
-  protected readonly showsTypeSelector = computed(() => this.searchBy() === 'identifier' && this.identifierTypes().length > 1);
+  /** One selector for what to search by: `name` or `identifier:<type>`, shown only when there are identifiers. */
+  protected readonly criterion = computed(() =>
+    this.searchBy() === 'identifier' ? `identifier:${this.identifierType()}` : 'name'
+  );
+  /** "sujeto" for a name, otherwise the search identifier, after "Buscar por" in the field label. */
+  protected readonly fieldLabel = computed(() => {
+    this.currentLang();
+    const type = this.identifierType();
+    return this.searchBy() === 'identifier' && type
+      ? this.identifierLabel(type)
+      : this.translate.instant('credentialManagement.searchLabelSubject');
+  });
 
   protected readonly missingChars = computed(() =>
     this.searchBy() === 'name' ? Math.max(0, NAME_MIN_CHARS - countWithoutSpaces(this.text())) : 0
@@ -86,12 +102,13 @@ export class IssuanceSearchComponent implements OnInit {
     }
   }
 
-  protected onSearchByChange(by: IssuanceSearchBy): void {
-    this.chosenBy.set(by);
-  }
-
-  protected onTypeChange(type: string): void {
-    this.chosenType.set(type);
+  protected onCriterionChange(value: string): void {
+    if (value.startsWith('identifier:')) {
+      this.chosenBy.set('identifier');
+      this.chosenType.set(value.slice('identifier:'.length));
+    } else {
+      this.chosenBy.set('name');
+    }
   }
 
   protected onInput(event: Event): void {

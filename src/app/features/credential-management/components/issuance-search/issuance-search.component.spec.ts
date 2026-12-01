@@ -22,10 +22,13 @@ describe('IssuanceSearchComponent', () => {
     input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
     fixture.detectChanges();
   };
-  const chooseBy = (by: 'identifier' | 'name'): void => {
-    (el(`#search-by-${by} button`) as HTMLButtonElement).click();
+  /** The "search by" selector: `name` or `identifier:<type>`. */
+  const choose = (value: string): void => {
+    (fixture.componentInstance as unknown as { onCriterionChange(value: string): void }).onCriterionChange(value);
     fixture.detectChanges();
   };
+  const chooseBy = (by: 'identifier' | 'name'): void => choose(by === 'name' ? 'name' : 'identifier:colegiado');
+  const label = (): string => el('mat-label')!.textContent!.trim();
 
   const create = (inputs: { identifierTypes?: string[]; nameOnly?: boolean; current?: IssuanceSearchCriterion | null } = {}): void => {
     fixture = TestBed.createComponent(IssuanceSearchComponent);
@@ -46,11 +49,11 @@ describe('IssuanceSearchComponent', () => {
   });
 
   describe('by business identifier (FR-13)', () => {
-    it('is the default when the catalogue declares a search identifier, and uses it without asking when it is the only one', () => {
+    it('is the default when the catalogue declares a search identifier', () => {
       create({ identifierTypes: ['colegiado'] });
 
       expect(el('#search-by')).not.toBeNull();
-      expect(el('#search-type')).toBeNull();
+      expect(label()).toBe('credentialManagement.search colegiado');
 
       type('28/12345');
       submit().click();
@@ -61,8 +64,7 @@ describe('IssuanceSearchComponent', () => {
     it('lets the person choose the type when the catalogue declares several, each once', () => {
       create({ identifierTypes: ['colegiado', 'dni'] });
 
-      expect(el('#search-type')).not.toBeNull();
-      (fixture.componentInstance as unknown as { onTypeChange(type: string): void }).onTypeChange('dni');
+      choose('identifier:dni');
       type('12345678Z');
       pressEnter();
 
@@ -117,6 +119,10 @@ describe('IssuanceSearchComponent', () => {
       chooseBy('name');
     });
 
+    it('is labelled as before the query API: "Buscar por sujeto"', () => {
+      expect(label()).toBe('credentialManagement.search credentialManagement.searchLabelSubject');
+    });
+
     it('sends at least 3 characters, trimmed', () => {
       type('  garcia ');
       submit().click();
@@ -163,7 +169,7 @@ describe('IssuanceSearchComponent', () => {
       expect(searched).toEqual([]);
     });
 
-    it('sends on "Buscar" and on Enter', () => {
+    it('sends on the magnifier and on Enter', () => {
       create();
       chooseBy('name');
       type('garcia');

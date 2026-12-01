@@ -10,10 +10,7 @@ import { AddPrefixPipe } from 'src/app/shared/pipes/add-prefix.pipe';
 import { CapitalizePipe } from 'src/app/shared/pipes/capitalize.pipe';
 import { LocalizedDatePipe } from 'src/app/shared/pipes/localized-date.pipe';
 import { LoaderService } from 'src/app/shared/services/loader.service';
-import { LifeCycleStatusService } from 'src/app/shared/services/life-cycle-status.service';
-import { AuthService } from 'src/app/core/services/auth.service';
 import { SessionExpiryService } from 'src/app/core/services/session-expiry.service';
-import { RoleType } from 'src/app/core/models/enums/auth-rol-type.enum';
 import { IssuanceLifeCycleStatus } from 'src/app/core/models/dto/issuance-query.dto';
 import { EvaluatedExtendedDetailsField } from 'src/app/core/models/entity/lear-credential-details';
 import { StatusClass } from 'src/app/core/models/entity/lear-credential-management';
@@ -74,17 +71,11 @@ export class CredentialDetailsDrawerComponent implements OnInit {
   /** Why the detail could not be read (AD-4); the panel stays open with it. */
   public readonly loadErrorKey$: Signal<string | undefined>;
   public readonly actionNotice$: Signal<DetailNotice | null>;
-  /** The scope spans several organizations (FR-02): TENANT_ADMIN of a multi_org tenant, as in the list. */
-  public readonly showsOrganization$: Signal<boolean>;
-  public readonly statusIcon$: Signal<string | undefined>;
-  public readonly statusLabelKey$: Signal<string | undefined>;
 
   private readonly data = inject<CredentialDetailsDrawerData>(MAT_DIALOG_DATA);
   private readonly dialogRef = inject<MatDialogRef<CredentialDetailsDrawerComponent>>(MatDialogRef);
   private readonly detailsService = inject(CredentialDetailsService);
   private readonly loader = inject(LoaderService);
-  private readonly statusService = inject(LifeCycleStatusService);
-  private readonly authService = inject(AuthService);
   private readonly sessionExpiry = inject(SessionExpiryService);
   /** The expiry repeated right after an automatic sign-in: the panel offers the sign-in as a button. */
   public readonly manualSignIn$ = this.sessionExpiry.manualSignIn;
@@ -115,17 +106,6 @@ export class CredentialDetailsDrawerComponent implements OnInit {
     this.loadErrorKey$ = computed(() => {
       const error = this.detailsService.loadError$();
       return error && error !== 'missingCredential' ? error.key : undefined;
-    });
-    this.showsOrganization$ = computed(() =>
-      this.authService.roleType() === RoleType.TENANT_ADMIN && this.authService.tenantType() === 'multi_org'
-    );
-    this.statusIcon$ = computed(() => {
-      const status = this.lifeCycleStatus$();
-      return status ? this.statusService.getStatusIcon(status) : undefined;
-    });
-    this.statusLabelKey$ = computed(() => {
-      const status = this.lifeCycleStatus$();
-      return status ? this.statusService.getStatusLabelKey(status) : undefined;
     });
   }
 

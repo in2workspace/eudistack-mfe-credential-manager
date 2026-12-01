@@ -110,17 +110,24 @@
     "email": "Correu electrònic"
   },
   "credentialDetails": {
-    "process": {
-      "title": "Procés",
-      "subject": "Subjecte",
-      "email": "Correu",
-      "organization": "Organització",
-      "delivery": "Lliurament",
-      "validity": "Vigència",
-      "created": "Creat",
-      "createdBy": "{{date}} per {{actor}}",
-      "updated": "Últim canvi"
+    "badge": {
+      "DRAFT": "Credencial en esborrany",
+      "PEND_SIGNATURE": "Pendent de signatura",
+      "PEND_DOWNLOAD": "Pendent de descàrrega",
+      "ISSUED": "Credencial emesa",
+      "VALID": "Credencial vàlida",
+      "EXPIRED": "Credencial expirada",
+      "REVOKED": "Credencial revocada",
+      "WITHDRAWN": "Credencial retirada",
+      "ARCHIVED": "Credencial arxivada"
     },
+    "DRAFT": "ESBORRANY",
+    "ISSUED": "EMÈS",
+    "VALID": "VÀLID",
+    "REVOKED": "REVOCAT",
+    "EXPIRED": "EXPIRAT",
+    "WITHDRAWN": "RETIRAT",
+    "ARCHIVED": "ARXIVAT",
     "revokedOn": "Revocada el",
     "dateAtTime": "{{date}} a les {{time}}",
     "loadError": "No s'ha pogut carregar la credencial.",
@@ -202,14 +209,14 @@
       "generic": "No s'ha pogut revocar l'atestació. No s'ha canviat res."
     },
     "withdrawCredentialConfirm": {
-      "title": "Retirar aquest procés?",
-      "message": "L'oferta deixarà de funcionar i la persona no podrà obtenir l'atestació. No es pot desfer.",
-      "confirm": "Retirar"
+      "title": "Vols retirar la credencial?",
+      "message": "Aquesta acció no es pot desfer.",
+      "confirm": "Sí, retira-la"
     },
     "archiveCredentialConfirm": {
-      "title": "Arxivar aquest procés?",
-      "message": "El procés passarà a Arxivades. No es pot desfer.",
-      "confirm": "Arxivar"
+      "title": "Vols arxivar la credencial?",
+      "message": "Aquesta acció no es pot desfer.",
+      "confirm": "Sí, arxiva-la"
     }
   },
   "credentialOffer": {
@@ -241,11 +248,16 @@
     }
   },
   "credentialManagement": {
-    "tabs": {
-      "label": "Vistes d'atestacions",
-      "main": "Atestacions",
-      "archived": "Arxivades"
-    },
+    "tenant": "Tenant",
+    "organizationId": "ID de l’organització",
+    "credentialType": "Tipus",
+    "issuedOn": "Emesa el",
+    "expiresOn": "Expira el",
+    "updated": "Actualitzat",
+    "action": "Acció",
+    "search": "Buscar per",
+    "searchLabelSubject": "subjecte",
+    "searchPlaceholderSubject": "Joan Garcia",
     "statusLabel": {
       "DRAFT": "Esborrany",
       "ISSUED": "Emesa",
@@ -256,17 +268,6 @@
       "ARCHIVED": "Arxivada",
       "unknown": "Desconegut"
     },
-    "columns": {
-      "entry": "Entrada",
-      "subject": "Subjecte",
-      "status": "Estat",
-      "delivery": "Lliurament",
-      "validity": "Vigència",
-      "created": "Creat",
-      "organization": "Organització",
-      "tenant": "Tenant",
-      "action": "Acció"
-    },
     "delivery": {
       "email": "Correu",
       "ui": "QR",
@@ -275,11 +276,7 @@
     "listFilters": {
       "tenant": "Tenant",
       "allTenants": "Tots",
-      "clearTenant": "Treure el filtre de tenant",
-      "status": "Estat",
-      "statusDefault": "Estat: tots menys Retirada",
-      "entry": "Entrada",
-      "allEntries": "Totes"
+      "clearTenant": "Treure el filtre de tenant"
     },
     "messages": {
       "list": {
@@ -297,8 +294,8 @@
         "internalError": "No s'ha pogut carregar el detall. Torna-ho a provar d'aquí a uns minuts."
       },
       "actions": {
-        "withdrawn": "El procés ha quedat retirat. L'oferta ja no es pot fer servir.",
-        "archived": "El procés ha quedat arxivat. El trobaràs a Arxivades.",
+        "withdrawn": "La credencial ha estat retirada correctament.",
+        "archived": "La credencial ha estat arxivada correctament.",
         "alreadyDone": "Aquest procés ja estava retirat o arxivat. El detall s'actualitza.",
         "notAllowed": "Aquest procés ja no admet aquesta acció. El detall s'actualitza.",
         "forbidden": "No pots fer aquesta acció sobre aquest procés.",
@@ -309,22 +306,12 @@
       "signIn": "Inicia la sessió"
     },
     "listState": {
-      "none": "Encara no hi ha atestacions emeses.",
-      "noFilterMatches": "No hi ha atestacions amb aquests filtres.",
-      "clearFilters": "Treure filtres",
       "noArchived": "No hi ha atestacions arxivades.",
       "retry": "Torna-ho a provar",
       "loadMore": "Carregar-ne més"
     },
     "issuanceSearch": {
-      "by": "Cercar per",
-      "byIdentifier": "Identificador",
-      "byName": "Nom",
-      "identifierType": "Tipus",
-      "identifier": "Identificador",
-      "name": "Nom de la persona",
       "submit": "Cercar",
-      "clear": "Treure la cerca",
       "missingOne": "Escriu almenys 3 caràcters: en falta 1.",
       "missingMany": "Escriu almenys 3 caràcters: en falten {{count}}."
     },
@@ -361,6 +348,7 @@
     "VerifiableCertification": "Verifiable Certification",
     "doctorid.sd.1": "Doctor ID",
     "emptyState": {
+      "noMatchesLoaded": "No hi ha coincidències en el que s’ha carregat. Prem «Carregar-ne més» per continuar cercant.",
       "title": "Encara no hi ha credencials",
       "description": "Crea la teva primera credencial per començar.",
       "action": "Crear Credencial",
@@ -716,6 +704,15 @@
     "unavailable-title": "Credencial no disponible",
     "unavailable-description": "La credencial ja no està disponible. Posa't en contacte amb la teva organització per emetre'n una de nova."
   },
+  "sort": {
+    "label": "Ordenar per:",
+    "recentlyUpdated": "Actualitzades recentment",
+    "recentlyAdded": "Afegides recentment",
+    "oldestAdded": "Afegides fa més temps",
+    "subjectAsc": "Subjecte (A-Z)",
+    "subjectDesc": "Subjecte (Z-A)",
+    "custom": "Personalitzat"
+  },
   "filters": {
     "selectAnOption": "Selecciona una opció",
     "clearAll": "Netejar-ho tot",
@@ -728,6 +725,7 @@
     "noOptions": "Sense opcions",
     "credentialType": "Tipus de credencial",
     "credentialStatus": "Estat de la credencial",
-    "resultsCount": "{{count}} resultats"
+    "resultsCount": "{{count}} resultats",
+    "resultsCountMore": "{{count}}+ resultats"
   }
 }

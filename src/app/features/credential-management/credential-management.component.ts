@@ -1,6 +1,6 @@
-import { AfterViewInit, Component, OnInit, inject, DestroyRef, ElementRef, NgZone, computed, signal } from '@angular/core';
+import { AfterViewInit, Component, OnInit, inject, DestroyRef, ElementRef, NgZone, ViewChild, computed, signal } from '@angular/core';
 import { MatTable, MatColumnDef, MatHeaderCellDef, MatHeaderCell, MatCellDef, MatCell, MatHeaderRowDef, MatHeaderRow, MatRowDef, MatRow } from '@angular/material/table';
-import { ActivatedRoute, Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Location } from '@angular/common';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import {
@@ -10,6 +10,7 @@ import {
 import { CredentialActionsService } from '../credential-details/services/credential-actions.service';
 import { AuthService } from 'src/app/core/services/auth.service';
 import { MatSelectModule } from '@angular/material/select';
+import { MatSort, MatSortHeader, Sort, SortDirection } from '@angular/material/sort';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -31,10 +32,10 @@ import { AttestationCatalogService } from 'src/app/core/services/attestation-cat
 import { SessionExpiryService } from 'src/app/core/services/session-expiry.service';
 import { IssuanceSearchComponent } from './components/issuance-search/issuance-search.component';
 import { entryDisplayNames } from './helpers/entry-names.helpers';
+import { getCredentialTypeFamilyLabelKey } from 'src/app/core/helpers/credential-type-family';
 import {
   CredentialListStateService,
   IssuanceListMode,
-  MAIN_VIEW_FILTERABLE_STATUSES,
 } from './services/credential-list-state.service';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -50,6 +51,23 @@ interface DrawerHistoryState {
   openedFromList?: boolean;
 }
 
+/** The states the state filter offered before the query API (STG), in its order; the API resolves the choice. */
+const FILTERABLE_STATUSES: readonly IssuanceLifeCycleStatus[] = ['VALID', 'DRAFT', 'EXPIRED', 'REVOKED', 'WITHDRAWN', 'ARCHIVED'];
+
+type SortByOption = 'recentlyUpdated' | 'recentlyAdded' | 'oldestAdded' | 'subjectAsc' | 'subjectDesc';
+
+/**
+ * Maps each SortByOption to the matSort column id + direction it drives. "recentlyUpdated" is the order of the API
+ * (last change first) and sorts nothing, so the pages "Cargar más" adds always go below the rows already read.
+ */
+const SORT_BY_OPTIONS: Record<SortByOption, { active: string; direction: SortDirection }> = {
+  recentlyUpdated: { active: '', direction: '' },
+  recentlyAdded: { active: 'issued', direction: 'desc' },
+  oldestAdded: { active: 'issued', direction: 'asc' },
+  subjectAsc: { active: 'subject', direction: 'asc' },
+  subjectDesc: { active: 'subject', direction: 'desc' },
+};
+
 /**
  * The attestation section of the administration portal (PRD EUD-303): one page of the query API at a time,
  * with "Cargar más", and the filters resolved by the API. The filters and the loaded pages live in
@@ -62,6 +80,8 @@ interface DrawerHistoryState {
     imports: [
         MatButtonModule,
         MatTable,
+        MatSort,
+        MatSortHeader,
         MatColumnDef,
         MatFormFieldModule,
         MatInputModule,
@@ -83,10 +103,11 @@ interface DrawerHistoryState {
         FilterDropdownComponent,
         IssuanceSearchComponent,
         RouterLink,
-        RouterLinkActive,
     ],
 })
 export class CredentialManagementComponent implements OnInit, AfterViewInit {
+  @ViewChild(MatSort) public sort?: MatSort;
+
   /** The main view or the archived one, fixed by the route (design EUD-303 AD-6). */
   protected readonly mode: IssuanceListMode =
     inject(ActivatedRoute).snapshot?.data?.['mode'] === 'archived' ? 'archived' : 'main';
@@ -115,7 +136,27 @@ export class CredentialManagementComponent implements OnInit, AfterViewInit {
   );
 
   protected readonly view = this.listState.view(this.mode);
-  public readonly rows = this.view.rows;
+  /** Every row loaded so far from the API, with the state filter and the search already applied by it. */
+  public readonly loadedRows = this.view.rows;
+
+  /** Organization filter and sort, as before the query API: over the rows loaded so far (the API has neither). */
+  public readonly selectedOrganizations = signal<string[]>([]);
+  public readonly sortState = signal<Sort>({ active: '', direction: '' });
+  /**
+   * Currently selected "Sort by" option, kept in sync with the table's MatSort. null when the table is sorted by
+   * a header in a way no option describes — the selector then shows its "Custom" placeholder.
+   */
+  public readonly sortOption = signal<SortByOption | null>('recentlyUpdated');
+  protected readonly sortByOptions = Object.keys(SORT_BY_OPTIONS) as SortByOption[];
+
+  /** The rows shown: the loaded ones, narrowed by organization and sorted. */
+  public readonly rows = computed<IssuanceSummary[]>(() => {
+    const organizations = this.selectedOrganizations();
+    const filtered = this.loadedRows().filter(row =>
+      !organizations.length || organizations.includes(row.organization_identifier)
+    );
+    return this.sortRows(filtered, this.sortState());
+  });
   public readonly filters = this.view.filters;
   public readonly error = this.view.error;
   public readonly search = this.view.search;
@@ -125,20 +166,32 @@ export class CredentialManagementComponent implements OnInit, AfterViewInit {
   public readonly isLoading = computed(() => ['idle', 'loading'].includes(this.view.phase()));
   public readonly isLoadingMore = computed(() => this.view.phase() === 'loadingMore');
   public readonly canLoadMore = computed(() => !!this.view.nextCursor() && this.view.phase() === 'ready');
-  public readonly hasActiveFilters = this.view.hasActiveFilters;
+  public readonly hasActiveFilters = computed(() =>
+    this.view.hasActiveFilters() || this.selectedOrganizations().length > 0
+  );
 
   private readonly isEmptyPage = computed(() => this.view.phase() === 'ready' && this.rows().length === 0);
   /** Nothing in the scope at all: no filter, no search and the first page came back empty (FR-12). */
   public readonly isEmptyOrigin = computed(() => this.isEmptyPage() && !this.hasActiveFilters() && !this.search());
-  /** The filters leave nothing: shown as an empty state with "Quitar filtros", never as an error (FR-12). */
-  public readonly isEmptyFiltered = computed(() => this.isEmptyPage() && this.hasActiveFilters() && !this.search());
+  /** The organization filter, applied in the browser over the loaded rows, hides every one of them. */
+  private readonly isHiddenByOrganization = computed(() => this.isEmptyPage() && this.selectedOrganizations().length > 0);
+  /** Nothing of the chosen organization in what is loaded, but the API has more pages: "Cargar más" may find it. */
+  public readonly isEmptyInLoaded = computed(() => this.isHiddenByOrganization() && this.canLoadMore());
+  /**
+   * The filters leave nothing: shown as an empty state with "Limpiar filtro", never as an error (FR-12). The
+   * organization filter is told before the search message, so it can always be taken off.
+   */
+  public readonly isEmptyFiltered = computed(() =>
+    !this.isEmptyInLoaded() &&
+    (this.isHiddenByOrganization() || (this.isEmptyPage() && this.hasActiveFilters() && !this.search()))
+  );
   /**
    * A search with no results, said with the message of PRD §5 that fits and never as an error (FR-12, FR-13,
    * FR-14). The searched value is never part of it.
    */
   public readonly emptySearchKey = computed<string | null>(() => {
     const search = this.search();
-    if (!this.isEmptyPage() || !search) return null;
+    if (!this.isEmptyPage() || !search || this.selectedOrganizations().length > 0) return null;
     return this.view.noResultsKey()
       ?? ('subject' in search ? 'credentialManagement.messages.search.noMatchName' : 'credentialManagement.messages.search.noMatchIdentifier');
   });
@@ -158,27 +211,48 @@ export class CredentialManagementComponent implements OnInit, AfterViewInit {
   public readonly isAdminOrganizationIdentifier = computed(() =>
     this.authService.roleType() === RoleType.TENANT_ADMIN && this.authService.tenantType() === 'multi_org'
   );
-  protected readonly hasTenantColumn = computed(() => this.isPlatform() || this.rows().some(row => !!row.tenant));
+  protected readonly hasTenantColumn = computed(() => this.isPlatform() || this.loadedRows().some(row => !!row.tenant));
+
+  /** The organizations of the rows loaded so far. */
+  public readonly organizationOptions = computed<FilterOption[]>(() =>
+    [...new Set([...this.loadedRows().map(row => row.organization_identifier).filter(Boolean), ...this.selectedOrganizations()])]
+      .sort((a, b) => a.localeCompare(b))
+      .map(value => ({ value, label: value }))
+  );
+
+  /**
+   * The options of the type filter, resolved by the API (AC-03): the catalogue entries of the tenant by their name.
+   * The platform reads no catalogue (FR-15), so it is offered the technical id of the entries of the loaded rows,
+   * plus the one chosen, so the choice never disappears from the list.
+   */
+  public readonly typeOptions = computed<FilterOption[]>(() => {
+    if (!this.isPlatform()) return this.entryOptions();
+    const ids = new Set(this.loadedRows().map(row => row.credential_configuration_id).filter(Boolean));
+    const chosen = this.filters().entry;
+    if (chosen) ids.add(chosen);
+    return [...ids].sort((a, b) => a.localeCompare(b)).map(value => ({ value, label: value }));
+  });
 
   public readonly displayedColumns = computed<string[]>(() => {
     const columns: string[] = [];
     if (this.hasTenantColumn()) columns.push('tenant');
-    if (this.isAdminOrganizationIdentifier()) columns.push('organization');
-    columns.push('entry', 'subject', 'status', 'delivery', 'validity', 'created', 'action');
+    columns.push('organization_identifier', 'subject', 'credential_type', 'status', 'issued', 'expires', 'updated', 'action');
     return columns;
   });
 
   public readonly statusOptions = computed<FilterOption[]>(() => {
     this.currentLang();
-    return MAIN_VIEW_FILTERABLE_STATUSES.map(status => ({
+    return FILTERABLE_STATUSES.map(status => ({
       value: status,
-      label: this.translate.instant(this.statusService.getStatusLabelKey(status)),
+      label: this.toSentenceCase(this.translate.instant(`credentialDetails.${status}`)),
     }));
   });
   public readonly selectedStatuses = computed<string[]>(() => [...this.filters().statuses]);
-  public readonly statusFilterLabel = computed(() =>
-    this.filters().statuses.length ? 'credentialManagement.listFilters.status' : 'credentialManagement.listFilters.statusDefault'
-  );
+  /** The API filters by one catalogue entry at a time (AC-03): the type filter holds one value at most. */
+  public readonly selectedTypes = computed<string[]>(() => {
+    const entry = this.filters().entry;
+    return entry ? [entry] : [];
+  });
 
   /** The name of each catalogue entry of the tenant, from the issuer metadata and told apart when shared (AD-7). */
   private readonly entryNames = computed<Map<string, string>>(() => {
@@ -242,8 +316,41 @@ export class CredentialManagementComponent implements OnInit, AfterViewInit {
     this.listState.setStatuses(this.mode, values as IssuanceLifeCycleStatus[]);
   }
 
-  public onEntryFilterChange(entry: string | null): void {
-    this.listState.setEntry(this.mode, entry);
+  public onOrganizationFilterChange(values: string[]): void {
+    this.selectedOrganizations.set(values);
+  }
+
+  /** Choosing a type replaces the one chosen before, and the API resolves it; unticking it leaves every type. */
+  public onTypeFilterChange(values: string[]): void {
+    const current = this.filters().entry;
+    const chosen = values.find(value => value !== current) ?? (current && values.includes(current) ? current : null);
+    this.listState.setEntry(this.mode, chosen);
+  }
+
+  /**
+   * Handler for the "Sort by" selector next to the results count. Drives the same MatSort the column headers
+   * use, so the arrow on the corresponding column header updates to match.
+   */
+  public onSortOptionChange(option: SortByOption): void {
+    const { active, direction } = SORT_BY_OPTIONS[option];
+    if (this.sort) {
+      this.sort.active = active;
+      this.sort.direction = direction;
+      this.sort.sortChange.emit({ active, direction });
+    } else {
+      this.onTableSortChange({ active, direction });
+    }
+  }
+
+  /** Mirrors any table sort change (header click or selector) back into the "Sort by" selector. */
+  public onTableSortChange(sort: Sort): void {
+    this.sortState.set({ active: sort.active, direction: sort.direction });
+    const match = sort.direction === ''
+      ? 'recentlyUpdated'
+      : this.sortByOptions.find(option =>
+        SORT_BY_OPTIONS[option].active === sort.active && SORT_BY_OPTIONS[option].direction === sort.direction
+      );
+    this.sortOption.set(match ?? null);
   }
 
   /** Applied on Enter or when the field loses the focus; blank means every tenant (decision D2 of the plan). */
@@ -260,7 +367,10 @@ export class CredentialManagementComponent implements OnInit, AfterViewInit {
   }
 
   public clearFilters(): void {
-    this.listState.clearFilters(this.mode);
+    this.selectedOrganizations.set([]);
+    if (this.view.hasActiveFilters()) {
+      this.listState.clearFilters(this.mode);
+    }
   }
 
   public loadMore(): void {
@@ -277,6 +387,12 @@ export class CredentialManagementComponent implements OnInit, AfterViewInit {
     return this.entryNames().get(configId) ?? configId;
   }
 
+  /** The type as it was shown before the query API: the family (Empleado, Máquina, Etiqueta) or the entry name. */
+  public typeLabel(configId: string): string {
+    const familyKey = getCredentialTypeFamilyLabelKey(configId);
+    return familyKey ? this.translate.instant(familyKey) : this.entryLabel(configId);
+  }
+
   public getStatusIcon(status: string): string {
     return this.statusService.getStatusIcon(status);
   }
@@ -285,8 +401,52 @@ export class CredentialManagementComponent implements OnInit, AfterViewInit {
     return this.statusService.mapStatusToClass(status);
   }
 
-  public getStatusLabelKey(status: string): string {
-    return this.statusService.getStatusLabelKey(status);
+  /** The value of a row a column sorts by: dates as numbers, text in lower case (empty last, see sortRows). */
+  private sortValue(row: IssuanceSummary, column: string): string | number {
+    const time = (value: string | null | undefined, missing: number): number => {
+      const t = Date.parse(value ?? '');
+      return Number.isFinite(t) ? t : missing;
+    };
+    switch (column) {
+      case 'tenant': return (row.tenant ?? '').toLowerCase();
+      case 'organization_identifier': return (row.organization_identifier ?? '').toLowerCase();
+      case 'subject': return (row.subject ?? '').toLowerCase();
+      case 'credential_type': return this.typeLabel(row.credential_configuration_id).toLowerCase();
+      case 'status': {
+        const status = (row.life_cycle_status ?? '').toLowerCase();
+        return status === 'withdrawn' ? 'draft' : status;
+      }
+      case 'issued': return time(row.created, 0);
+      case 'expires': return time(row.valid_until, Infinity);
+      case 'updated': return time(row.updated, 0);
+      default: return '';
+    }
+  }
+
+  /**
+   * Strings are collated in the current UI language ignoring case and accents, and empty strings always go
+   * last, whatever the direction.
+   */
+  private sortRows(rows: IssuanceSummary[], { active, direction }: Sort): IssuanceSummary[] {
+    if (!active || direction === '') return rows;
+    const collator = new Intl.Collator(this.currentLang() || undefined, { sensitivity: 'base' });
+    const sign = direction === 'asc' ? 1 : -1;
+    return [...rows].sort((a, b) => {
+      const va = this.sortValue(a, active);
+      const vb = this.sortValue(b, active);
+      if (typeof va === 'string' && typeof vb === 'string') {
+        if (!va || !vb) return Number(!va) - Number(!vb);
+        return sign * collator.compare(va, vb);
+      }
+      if (va === vb) return 0;
+      return va < vb ? -sign : sign;
+    });
+  }
+
+  /** "TO SIGN" → "To sign". Status translations are uppercase for the details-page pill. */
+  private toSentenceCase(text: string): string {
+    const lower = text.toLocaleLowerCase();
+    return lower.charAt(0).toLocaleUpperCase() + lower.slice(1);
   }
 
   /** An expired session shows its message for a moment and then goes to sign in again, once (PRD §5, AC-16). */

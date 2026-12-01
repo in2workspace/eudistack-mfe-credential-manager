@@ -111,17 +111,24 @@
     "email": "Correo electrónico"
   },
 "credentialDetails": {
-    "process": {
-      "title": "Proceso",
-      "subject": "Sujeto",
-      "email": "Correo",
-      "organization": "Organización",
-      "delivery": "Entrega",
-      "validity": "Vigencia",
-      "created": "Creado",
-      "createdBy": "{{date}} por {{actor}}",
-      "updated": "Último cambio"
+    "badge": {
+      "DRAFT": "Credencial en borrador",
+      "PEND_SIGNATURE": "Pendiente de firma",
+      "PEND_DOWNLOAD": "Pendiente de descarga",
+      "ISSUED": "Credencial emitida",
+      "VALID": "Credencial válida",
+      "EXPIRED": "Credencial expirada",
+      "REVOKED": "Credencial revocada",
+      "WITHDRAWN": "Credencial retirada",
+      "ARCHIVED": "Credencial archivada"
     },
+    "DRAFT": "BORRADOR",
+    "ISSUED": "EMITIDO",
+    "VALID": "VÁLIDO",
+    "REVOKED": "REVOCADO",
+    "EXPIRED": "EXPIRADO",
+    "WITHDRAWN": "RETIRADO",
+    "ARCHIVED": "ARCHIVADO",
     "revokedOn": "Revocada el",
     "dateAtTime": "{{date}} a las {{time}}",
     "loadError": "No se ha podido cargar la credencial.",
@@ -203,14 +210,14 @@
       "generic": "No se ha podido revocar la atestación. No se ha cambiado nada."
     },
     "withdrawCredentialConfirm": {
-      "title": "¿Retirar este proceso?",
-      "message": "La oferta dejará de funcionar y la persona no podrá obtener la atestación. No se puede deshacer.",
-      "confirm": "Retirar"
+      "title": "¿Retirar credencial?",
+      "message": "Esta acción no se puede deshacer.",
+      "confirm": "Sí, retirar"
     },
     "archiveCredentialConfirm": {
-      "title": "¿Archivar este proceso?",
-      "message": "El proceso pasará a Archivadas. No se puede deshacer.",
-      "confirm": "Archivar"
+      "title": "¿Archivar credencial?",
+      "message": "Esta acción no se puede deshacer.",
+      "confirm": "Sí, archivar"
     }
   },
   "credentialOffer": {
@@ -242,11 +249,16 @@
     }
   },
   "credentialManagement": {
-    "tabs": {
-      "label": "Vistas de atestaciones",
-      "main": "Atestaciones",
-      "archived": "Archivadas"
-    },
+    "tenant": "Tenant",
+    "organizationId": "ID de organización",
+    "credentialType": "Tipo",
+    "issuedOn": "Emitida el",
+    "expiresOn": "Expira el",
+    "updated": "Actualizado",
+    "action": "Acción",
+    "search": "Buscar por",
+    "searchLabelSubject": "sujeto",
+    "searchPlaceholderSubject": "Juan García",
     "statusLabel": {
       "DRAFT": "Borrador",
       "ISSUED": "Emitida",
@@ -257,17 +269,6 @@
       "ARCHIVED": "Archivada",
       "unknown": "Desconocido"
     },
-    "columns": {
-      "entry": "Entrada",
-      "subject": "Sujeto",
-      "status": "Estado",
-      "delivery": "Entrega",
-      "validity": "Vigencia",
-      "created": "Creado",
-      "organization": "Organización",
-      "tenant": "Tenant",
-      "action": "Acción"
-    },
     "delivery": {
       "email": "Correo",
       "ui": "QR",
@@ -276,11 +277,7 @@
     "listFilters": {
       "tenant": "Tenant",
       "allTenants": "Todos",
-      "clearTenant": "Quitar el filtro de tenant",
-      "status": "Estado",
-      "statusDefault": "Estado: todos menos Retirada",
-      "entry": "Entrada",
-      "allEntries": "Todas"
+      "clearTenant": "Quitar el filtro de tenant"
     },
     "messages": {
       "list": {
@@ -298,8 +295,8 @@
         "internalError": "No se ha podido cargar el detalle. Inténtalo de nuevo en unos minutos."
       },
       "actions": {
-        "withdrawn": "El proceso ha quedado retirado. La oferta ya no se puede usar.",
-        "archived": "El proceso ha quedado archivado. Lo encontrarás en Archivadas.",
+        "withdrawn": "La credencial ha sido retirada correctamente.",
+        "archived": "La credencial ha sido archivada correctamente.",
         "alreadyDone": "Este proceso ya estaba retirado o archivado. El detalle se actualiza.",
         "notAllowed": "Este proceso ya no admite esta acción. El detalle se actualiza.",
         "forbidden": "No puedes realizar esta acción sobre este proceso.",
@@ -310,22 +307,12 @@
       "signIn": "Iniciar sesión"
     },
     "listState": {
-      "none": "Todavía no hay atestaciones emitidas.",
-      "noFilterMatches": "No hay atestaciones con estos filtros.",
-      "clearFilters": "Quitar filtros",
       "noArchived": "No hay atestaciones archivadas.",
       "retry": "Reintentar",
       "loadMore": "Cargar más"
     },
     "issuanceSearch": {
-      "by": "Buscar por",
-      "byIdentifier": "Identificador",
-      "byName": "Nombre",
-      "identifierType": "Tipo",
-      "identifier": "Identificador",
-      "name": "Nombre de la persona",
       "submit": "Buscar",
-      "clear": "Quitar la búsqueda",
       "missingOne": "Escribe al menos 3 caracteres: falta 1.",
       "missingMany": "Escribe al menos 3 caracteres: faltan {{count}}."
     },
@@ -362,6 +349,7 @@
     "VerifiableCertification": "Verifiable Certification",
     "doctorid.sd.1": "Doctor ID",
     "emptyState": {
+      "noMatchesLoaded": "No hay coincidencias en lo cargado. Pulsa «Cargar más» para seguir buscando.",
       "title": "Aún no hay credenciales",
       "description": "Crea tu primera credencial para comenzar.",
       "action": "Crear Credencial",
@@ -717,6 +705,15 @@
     "unavailable-title": "Credencial no disponible",
     "unavailable-description": "La credencial ya no está disponible. Ponte en contacto con tu organización para emitir una nueva."
   },
+  "sort": {
+    "label": "Ordenar por:",
+    "recentlyUpdated": "Actualizadas recientemente",
+    "recentlyAdded": "Añadidas recientemente",
+    "oldestAdded": "Añadidas hace más tiempo",
+    "subjectAsc": "Sujeto (A-Z)",
+    "subjectDesc": "Sujeto (Z-A)",
+    "custom": "Personalizado"
+  },
   "filters": {
     "selectAnOption": "Selecciona una opción",
     "clearAll": "Limpiar todo",
@@ -729,7 +726,8 @@
     "noOptions": "Sin opciones",
     "credentialType": "Tipo de credencial",
     "credentialStatus": "Estado de la credencial",
-    "resultsCount": "{{count}} resultados"
+    "resultsCount": "{{count}} resultados",
+    "resultsCountMore": "{{count}}+ resultados"
   },
   "audit": {
     "title": "Auditoría",

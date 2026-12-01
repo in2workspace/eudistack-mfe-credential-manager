@@ -19,6 +19,8 @@ import { AttestationCatalogService } from 'src/app/core/services/attestation-cat
 import { CredentialListStateService } from './services/credential-list-state.service';
 import { CredentialIssuerMetadataService } from 'src/app/core/services/credential-issuer-metadata.service';
 import { CredentialConfigurationDto } from 'src/app/core/models/dto/credential-issuer-metadata.dto';
+import { By } from '@angular/platform-browser';
+import { IssuanceSearchComponent } from './components/issuance-search/issuance-search.component';
 
 const ID = '3f1c2a9e-7b4d-4e2a-9c1f-5d6e7f8a9b0c';
 
@@ -192,52 +194,55 @@ describe('CredentialManagementComponent', () => {
     it('shows the skeleton while the first page loads, with the filters visible', () => {
       expect(el('.skeleton-table')).not.toBeNull();
       expect(el('#status-filter')).not.toBeNull();
-      expect(el('#entry-filter')).not.toBeNull();
+      expect(el('#type-filter')).not.toBeNull();
       expect(el('.table-container')).toBeNull();
     });
 
-    it('shows the processes in the order of the API with entry, subject and email, status, delivery, validity and creation', () => {
-      answer({ issuances: [summary({ id: 'b', subject: 'Zoe' }), summary({ id: 'a', subject: 'Ana', delivery: 'ui', valid_from: null, valid_until: null })], next_cursor: null });
+    it('shows the columns it had before the query API, in the order of the API', () => {
+      answer({ issuances: [summary({ id: 'b', subject: 'Zoe', created: '2026-01-01T00:00:00Z' }), summary({ id: 'a', subject: 'Ana', created: '2026-06-01T00:00:00Z' })], next_cursor: null });
 
-      const rows = fixture.nativeElement.querySelectorAll('tr.issuance-row') as NodeListOf<HTMLElement>;
+      const rows = fixture.nativeElement.querySelectorAll('tr.mat-mdc-row') as NodeListOf<HTMLElement>;
       expect(rows).toHaveLength(2);
       expect(rows[0].textContent).toContain('Zoe');
       expect(rows[1].textContent).toContain('Ana');
-      expect(headers()).toEqual(expect.arrayContaining([
-        'credentialManagement.columns.entry',
-        'credentialManagement.columns.subject',
-        'credentialManagement.columns.status',
-        'credentialManagement.columns.delivery',
-        'credentialManagement.columns.validity',
-        'credentialManagement.columns.created',
-      ]));
-      expect(rows[0].textContent).toContain('maria.garcia@red-logistica.example');
-      expect(rows[0].textContent).toContain('credentialManagement.delivery.email');
-      expect(rows[1].textContent).toContain('credentialManagement.delivery.ui');
-      expect(rows[1].querySelector('td.mat-column-validity')!.textContent!.trim()).toBe('—');
+      expect(headers()).toEqual([
+        'credentialManagement.organizationId',
+        'credentialManagement.subject',
+        'credentialManagement.credentialType',
+        'credentialManagement.status',
+        'credentialManagement.issuedOn',
+        'credentialManagement.expiresOn',
+        'credentialManagement.updated',
+        'credentialManagement.action',
+      ]);
+      expect(rows[0].textContent).not.toContain('maria.garcia@red-logistica.example');
     });
 
-    it('names each entry by the issuer metadata in the current language, or by its id when it has no name (EC-08)', () => {
-      answer({ issuances: [summary(), summary({ id: 'x', credential_configuration_id: 'bare.sd.1' }), summary({ id: 'y', credential_configuration_id: 'gone.sd.1' })], next_cursor: null });
+    it('names each type by its family, or by the issuer metadata, or by its id when it has no name (EC-08)', () => {
+      answer({ issuances: [
+        summary({ created: '2026-03-01T00:00:00Z' }),
+        summary({ id: 'x', credential_configuration_id: 'bare.sd.1', created: '2026-02-01T00:00:00Z' }),
+        summary({ id: 'y', credential_configuration_id: 'learcredential.employee.sd.1', created: '2026-01-01T00:00:00Z' }),
+      ], next_cursor: null });
 
-      const entries = Array.from(fixture.nativeElement.querySelectorAll('td.mat-column-entry') as NodeListOf<HTMLElement>).map(td => td.textContent!.trim());
-      expect(entries).toEqual(['Médico', 'bare.sd.1', 'gone.sd.1']);
+      const types = Array.from(fixture.nativeElement.querySelectorAll('td.mat-column-credential_type') as NodeListOf<HTMLElement>).map(td => td.textContent!.trim());
+      expect(types).toEqual(['Médico', 'bare.sd.1', 'credentialManagement.typeFamily.employee']);
     });
 
-    it('shows the state with an icon and a text from the single table of states (FR-05)', () => {
+    it('shows the state as an icon with its text as a tooltip, as before the query API', () => {
       answer({ issuances: [summary({ life_cycle_status: 'DRAFT' })], next_cursor: null });
 
-      const cell = el('td.mat-column-status')!;
-      expect(cell.querySelector('.status-label')!.classList).toContain('status-draft');
-      expect(cell.querySelector('mat-icon')!.textContent!.trim()).toBe('edit');
-      expect(cell.querySelector('.status-text')!.textContent!.trim()).toBe('credentialManagement.statusLabel.DRAFT');
+      const icon = el('td.mat-column-status mat-icon')!;
+      expect(icon.classList).toContain('status-draft');
+      expect(icon.textContent!.trim()).toBe('edit');
+      expect(icon.getAttribute('aria-label')).toBe('credentialDetails.DRAFT');
     });
 
     it('shows "-" for a field without a value', () => {
-      answer({ issuances: [summary({ subject: undefined, email: undefined, delivery: undefined })], next_cursor: null });
+      answer({ issuances: [summary({ subject: undefined, valid_until: null })], next_cursor: null });
 
       expect(el('td.mat-column-subject')!.textContent!.trim()).toBe('-');
-      expect(el('td.mat-column-delivery')!.textContent!.trim()).toBe('-');
+      expect(el('td.mat-column-expires')!.textContent!.trim()).toBe('-');
     });
 
     it('counts what is loaded so far', () => {
@@ -248,47 +253,47 @@ describe('CredentialManagementComponent', () => {
     });
   });
 
-  describe('organization column (AC-02)', () => {
-    it('is shown for a tenant admin of a multi-organization tenant', () => {
-      answer({ issuances: [summary()], next_cursor: null });
-
-      expect(headers()).toContain('credentialManagement.columns.organization');
-      expect(el('td.mat-column-organization')!.textContent!.trim()).toBe('VATES-B00000000');
-    });
-
+  describe('organization column', () => {
     it.each([
+      [RoleType.TENANT_ADMIN, 'multi_org'],
       [RoleType.LEAR, 'multi_org'],
       [RoleType.TENANT_ADMIN, 'simple'],
-    ])('is not shown for %s in a %s tenant', (role, tenantType) => {
+    ])('is shown, as before the query API, for %s in a %s tenant', (role, tenantType) => {
       authService.roleType.set(role);
       authService.tenantType.set(tenantType);
       answer({ issuances: [summary()], next_cursor: null });
 
-      expect(headers()).not.toContain('credentialManagement.columns.organization');
+      expect(headers()).toContain('credentialManagement.organizationId');
+      expect(el('td.mat-column-organization_identifier')!.textContent!.trim()).toBe('VATES-B00000000');
     });
   });
 
   it('shows the tenant column only when the processes carry their tenant', () => {
     answer({ issuances: [summary({ tenant: 'sandbox' })], next_cursor: null });
 
-    expect(headers()[0]).toBe('credentialManagement.columns.tenant');
+    expect(headers()[0]).toBe('credentialManagement.tenant');
     expect(el('.tenant-badge')!.textContent!.trim()).toBe('sandbox');
   });
 
   describe('filters (AC-03)', () => {
     beforeEach(() => answer({ issuances: [summary()], next_cursor: null }));
 
-    it('offers every state but Archived, Issued included and no state of the former contract (EC-01)', () => {
-      expect(component.statusOptions().map(option => option.value)).toEqual(['DRAFT', 'WITHDRAWN', 'ISSUED', 'VALID', 'REVOKED', 'EXPIRED']);
-      expect(component.statusOptions()[0].label).toBe('credentialManagement.statusLabel.DRAFT');
+    it('offers the states it offered before the query API, Archived included', () => {
+      expect(component.statusOptions().map(option => option.value)).toEqual(['VALID', 'DRAFT', 'EXPIRED', 'REVOKED', 'WITHDRAWN', 'ARCHIVED']);
+      // As before the query API: the uppercase state text of the detail, in sentence case.
+      expect(component.statusOptions()[0].label).toBe('Credentialdetails.valid');
     });
 
-    it('says "all but Withdrawn" while no state is chosen', () => {
-      expect(component.statusFilterLabel()).toBe('credentialManagement.listFilters.statusDefault');
+    it('asks the API for the archived processes when Archived is chosen', () => {
+      component.onStatusFilterChange(['ARCHIVED']);
 
-      component.onStatusFilterChange(['VALID']);
+      expect(calls[1].filters.life_cycle_status).toEqual(['ARCHIVED']);
+    });
 
-      expect(component.statusFilterLabel()).toBe('credentialManagement.listFilters.status');
+    it('shows the three filters it had before the query API', () => {
+      expect(el('#organization-filter')).not.toBeNull();
+      expect(el('#type-filter')).not.toBeNull();
+      expect(el('#status-filter')).not.toBeNull();
     });
 
     it('applies the state filter as soon as it changes, asking the first page again', () => {
@@ -328,11 +333,181 @@ describe('CredentialManagementComponent', () => {
       expect(component.entryLabel('doctor.sd.1')).toBe('Médico');
     });
 
-    it('combines the state and the entry', () => {
-      component.onStatusFilterChange(['VALID']);
-      component.onEntryFilterChange('doctor.sd.1');
+    it('filters by organization over the loaded rows, without asking the API again', () => {
+      TestBed.inject(CredentialActionsService).actionCompleted$.next();
+      answer({
+        issuances: [
+          summary({ id: 'a', organization_identifier: 'VATES-A' }),
+          summary({ id: 'b', organization_identifier: 'VATES-B' }),
+          summary({ id: 'c', organization_identifier: 'VATES-B' }),
+        ],
+        next_cursor: null,
+      });
+      const requests = calls.length;
 
-      expect(calls[2].filters).toEqual({ life_cycle_status: ['VALID'], credential_configuration_id: 'doctor.sd.1' });
+      expect(component.organizationOptions().map(option => option.value)).toEqual(['VATES-A', 'VATES-B']);
+
+      component.onOrganizationFilterChange(['VATES-B']);
+      expect(component.rows().map(row => row.id)).toEqual(['b', 'c']);
+      expect(component.hasActiveFilters()).toBe(true);
+      expect(calls).toHaveLength(requests);
+
+      component.clearFilters();
+      expect(component.rows()).toHaveLength(3);
+      expect(calls).toHaveLength(requests);
+    });
+
+    it('sends the type to the API as one catalogue entry, the last one chosen (AC-03)', () => {
+      expect(component.typeOptions()).toEqual(component.entryOptions());
+
+      component.onTypeFilterChange(['doctor.sd.1']);
+      expect(calls[calls.length - 1].filters.credential_configuration_id).toBe('doctor.sd.1');
+      expect(calls[calls.length - 1].cursor).toBeUndefined();
+      expect(component.selectedTypes()).toEqual(['doctor.sd.1']);
+
+      component.onTypeFilterChange(['doctor.sd.1', 'label.w3c.1']);
+      expect(calls[calls.length - 1].filters.credential_configuration_id).toBe('label.w3c.1');
+      expect(component.selectedTypes()).toEqual(['label.w3c.1']);
+
+      component.onTypeFilterChange([]);
+      expect(calls[calls.length - 1].filters.credential_configuration_id).toBeUndefined();
+      expect(component.selectedTypes()).toEqual([]);
+    });
+
+    it('lets the state icon take the keyboard focus, so its text opens from the keyboard', () => {
+      TestBed.inject(CredentialActionsService).actionCompleted$.next();
+      answer({ issuances: [summary()], next_cursor: null });
+
+      expect(el('td.mat-column-status mat-icon')!.getAttribute('tabindex')).toBe('0');
+    });
+
+    it('sorts the loaded rows by the "Sort by" option and by the headers', () => {
+      TestBed.inject(CredentialActionsService).actionCompleted$.next();
+      answer({
+        issuances: [
+          summary({ id: 'old', subject: 'Zoe', created: '2026-01-01T00:00:00Z' }),
+          summary({ id: 'new', subject: 'Álvaro', created: '2026-06-01T00:00:00Z' }),
+        ],
+        next_cursor: null,
+      });
+
+      // By default, the order of the API (last change first): nothing is sorted in the browser.
+      expect(component.rows().map(row => row.id)).toEqual(['old', 'new']);
+      expect(component.sortOption()).toBe('recentlyUpdated');
+
+      component.onSortOptionChange('recentlyAdded');
+      expect(component.rows().map(row => row.id)).toEqual(['new', 'old']);
+
+      component.onSortOptionChange('subjectDesc');
+      expect(component.rows().map(row => row.id)).toEqual(['old', 'new']);
+
+      component.onTableSortChange({ active: 'expires', direction: 'asc' });
+      expect(component.sortOption()).toBeNull();
+
+      // A header clicked until it has no direction goes back to the order of the API.
+      component.onTableSortChange({ active: 'subject', direction: '' });
+      expect(component.sortOption()).toBe('recentlyUpdated');
+      expect(component.rows().map(row => row.id)).toEqual(['old', 'new']);
+    });
+
+    it('keeps the rows already read on top when "Cargar más" adds a page (order of the API by default)', () => {
+      TestBed.inject(CredentialActionsService).actionCompleted$.next();
+      answer({ issuances: [summary({ id: 'a', created: '2026-01-01T00:00:00Z' })], next_cursor: 'c2' });
+
+      component.loadMore();
+      answer({ issuances: [summary({ id: 'b', created: '2026-09-01T00:00:00Z' })], next_cursor: null });
+
+      expect(component.rows().map(row => row.id)).toEqual(['a', 'b']);
+    });
+
+    it.each([
+      ['tenant', 'asc', ['a', 'b', 'c']],
+      ['organization_identifier', 'asc', ['b', 'a', 'c']],
+      ['subject', 'asc', ['b', 'c', 'a']],
+      ['credential_type', 'asc', ['a', 'c', 'b']],
+      ['status', 'asc', ['c', 'b', 'a']],
+      ['expires', 'asc', ['b', 'a', 'c']],
+      ['updated', 'desc', ['c', 'a', 'b']],
+      ['unknown', 'asc', ['a', 'b', 'c']],
+      ['issued', '', ['a', 'b', 'c']],
+    ] as const)('sorts the loaded rows by %s %s, empty text last', (active, direction, expected) => {
+      TestBed.inject(CredentialActionsService).actionCompleted$.next();
+      answer({
+        issuances: [
+          summary({ id: 'a', tenant: 'alpha', organization_identifier: 'VATES-B', subject: 'Zoe', credential_configuration_id: 'learcredential.employee.sd.1',
+            life_cycle_status: 'VALID', valid_until: '2027-06-01T00:00:00Z', updated: '2026-02-01T00:00:00Z' }),
+          summary({ id: 'b', tenant: 'beta', organization_identifier: 'VATES-A', subject: 'Álvaro', credential_configuration_id: 'doctor.sd.1',
+            life_cycle_status: 'REVOKED', valid_until: '2027-01-01T00:00:00Z', updated: '2026-01-01T00:00:00Z' }),
+          summary({ id: 'c', tenant: undefined, organization_identifier: '', subject: 'Ana', credential_configuration_id: 'label.w3c.1',
+            life_cycle_status: 'WITHDRAWN', valid_until: null, updated: '2026-03-01T00:00:00Z' }),
+        ],
+        next_cursor: null,
+      });
+
+      component.onTableSortChange({ active, direction });
+
+      expect(component.rows().map(row => row.id)).toEqual(expected);
+    });
+
+    it('takes the "Sort by" option before the table is shown', () => {
+      component.sort = undefined;
+
+      component.onSortOptionChange('oldestAdded');
+
+      expect(component.sortState()).toEqual({ active: 'issued', direction: 'asc' });
+      expect(component.sortOption()).toBe('oldestAdded');
+    });
+
+    it('keeps the chosen organization among the options when the new rows have none of it', () => {
+      TestBed.inject(CredentialActionsService).actionCompleted$.next();
+      answer({ issuances: [summary({ id: 'a', organization_identifier: 'VATES-A' })], next_cursor: null });
+      component.onOrganizationFilterChange(['VATES-A']);
+
+      component.onStatusFilterChange(['REVOKED']);
+      answer({ issuances: [summary({ id: 'b', organization_identifier: 'VATES-B' })], next_cursor: null });
+
+      expect(component.organizationOptions().map(option => option.value)).toEqual(['VATES-A', 'VATES-B']);
+      expect(component.selectedOrganizations()).toEqual(['VATES-A']);
+    });
+
+    it('says the organization filter hides every row, with "Limpiar filtro", before the search message', () => {
+      TestBed.inject(CredentialActionsService).actionCompleted$.next();
+      answer({ issuances: [summary({ id: 'a', organization_identifier: 'VATES-A' })], next_cursor: null });
+      component.onOrganizationFilterChange(['VATES-A']);
+      component.onSearch({ subject: 'garcia' });
+      answer({ issuances: [summary({ id: 'b', organization_identifier: 'VATES-B' })], next_cursor: null });
+
+      expect(el('#empty-state-search')).toBeNull();
+      expect(el('#empty-state-no-matches')).not.toBeNull();
+
+      (el('#empty-state-clear-filters-btn') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      expect(component.selectedOrganizations()).toEqual([]);
+      expect(component.rows().map(row => row.id)).toEqual(['b']);
+    });
+
+    it('says that nothing of the organization is in what is loaded yet while the API has more pages', () => {
+      TestBed.inject(CredentialActionsService).actionCompleted$.next();
+      answer({ issuances: [summary({ id: 'a', organization_identifier: 'VATES-A' })], next_cursor: 'c2' });
+
+      component.onOrganizationFilterChange(['VATES-B']);
+      fixture.detectChanges();
+
+      expect(el('#empty-state-no-matches-loaded')!.textContent).toContain('credentialManagement.emptyState.noMatchesLoaded');
+      expect(el('#empty-state-no-matches')).toBeNull();
+      expect(el('#load-more-btn')).not.toBeNull();
+    });
+
+    it('counts what is loaded as a lower bound while the API has more pages', () => {
+      TestBed.inject(CredentialActionsService).actionCompleted$.next();
+      answer({ issuances: [summary({ id: 'a' })], next_cursor: 'c2' });
+      expect(el('.results-count')!.textContent).toContain('filters.resultsCountMore');
+
+      component.loadMore();
+      answer({ issuances: [summary({ id: 'b' })], next_cursor: null });
+      expect(el('.results-count')!.textContent).not.toContain('filters.resultsCountMore');
+      expect(el('.results-count')!.textContent).toContain('filters.resultsCount');
     });
 
     it('shows "No hay atestaciones con estos filtros" with "Quitar filtros" when they leave nothing, not as an error', () => {
@@ -340,7 +515,7 @@ describe('CredentialManagementComponent', () => {
       answer({ issuances: [], next_cursor: null });
 
       const empty = el('#empty-state-no-matches')!;
-      expect(empty.textContent).toContain('credentialManagement.listState.noFilterMatches');
+      expect(empty.textContent).toContain('credentialManagement.emptyState.noMatches.title');
       expect(empty.getAttribute('role')).toBe('status');
       expect(el('#list-error')).toBeNull();
 
@@ -355,7 +530,7 @@ describe('CredentialManagementComponent', () => {
       localStorage.clear();
 
       component.onStatusFilterChange(['VALID']);
-      component.onEntryFilterChange('doctor.sd.1');
+      component.onTypeFilterChange(['doctor.sd.1']);
 
       expect(router.navigate).not.toHaveBeenCalled();
       expect(sessionStorage).toHaveLength(0);
@@ -388,10 +563,10 @@ describe('CredentialManagementComponent', () => {
   });
 
   describe('states of the list (FR-12)', () => {
-    it('shows "Todavía no hay atestaciones emitidas" with "Emitir" for someone who can issue (EC-09)', () => {
+    it('shows "Aún no hay credenciales" with "Crear Credencial" for someone who can issue (EC-09)', () => {
       answer({ issuances: [], next_cursor: null });
 
-      expect(el('#empty-state-no-credentials')!.textContent).toContain('credentialManagement.listState.none');
+      expect(el('#empty-state-no-credentials')!.textContent).toContain('credentialManagement.emptyState.title');
       expect(el('#empty-state-create-btn')).not.toBeNull();
     });
 
@@ -485,32 +660,14 @@ describe('CredentialManagementComponent', () => {
       );
     });
 
-    it('opens the detail from a click on the row, and once from the eye button', () => {
+    it('opens the detail only from the eye button, as before the query API', () => {
       answer({ issuances: [summary()], next_cursor: null });
 
-      (el('tr.issuance-row') as HTMLElement).click();
-      expect(router.navigate).toHaveBeenCalledTimes(1);
+      (el('tr.mat-mdc-row') as HTMLElement).click();
+      expect(router.navigate).not.toHaveBeenCalled();
 
       (el('.view-details-btn') as HTMLButtonElement).click();
-      expect(router.navigate).toHaveBeenCalledTimes(2);
-    });
-
-    it('opens the detail from the keyboard: the row takes focus and Enter opens it', () => {
-      answer({ issuances: [summary()], next_cursor: null });
-      const row = el('tr.issuance-row') as HTMLElement;
-
-      expect(row.getAttribute('tabindex')).toBe('0');
-      row.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-
       expect(router.navigate).toHaveBeenCalledTimes(1);
-    });
-
-    it('does not open the detail twice when Enter is pressed on the eye button inside the row', () => {
-      answer({ issuances: [summary()], next_cursor: null });
-
-      (el('.view-details-btn') as HTMLButtonElement).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-
-      expect(router.navigate).not.toHaveBeenCalled();
     });
 
     it('ignores a row carrying no id', () => {
@@ -730,14 +887,14 @@ describe('CredentialManagementComponent', () => {
   describe('refresh after a credential action', () => {
     it('asks the first page again with the same filters when a revoke / withdraw / archive completes', () => {
       answer({ issuances: [summary({ id: 'a' })], next_cursor: 'c2' });
-      component.onEntryFilterChange('doctor.sd.1');
+      component.onStatusFilterChange(['VALID']);
       answer({ issuances: [summary({ id: 'a' })], next_cursor: 'c2' });
 
       TestBed.inject(CredentialActionsService).actionCompleted$.next();
 
       const last = calls[calls.length - 1];
       expect(last.cursor).toBeUndefined();
-      expect(last.filters.credential_configuration_id).toBe('doctor.sd.1');
+      expect(last.filters.life_cycle_status).toEqual(['VALID']);
     });
   });
 
@@ -848,7 +1005,8 @@ describe('CredentialManagementComponent', () => {
 
     const typeAndSearch = (by: 'identifier' | 'name', text: string): void => {
       if (by === 'name') {
-        (el('#search-by-name button') as HTMLButtonElement).click();
+        (fixture.debugElement.query(By.directive(IssuanceSearchComponent)).componentInstance as unknown as { onCriterionChange(value: string): void })
+          .onCriterionChange('name');
         fixture.detectChanges();
       }
       const input = el('#search-input') as HTMLInputElement;
@@ -960,7 +1118,7 @@ describe('CredentialManagementComponent', () => {
     });
 
     it('goes back to the listing with the filters when the search is taken off (EC-07)', () => {
-      component.onEntryFilterChange('doctor.sd.1');
+      component.onStatusFilterChange(['VALID']);
       answer({ issuances: [summary()], next_cursor: null });
       typeAndSearch('name', NAME);
       answer({ issuances: [], next_cursor: null });
@@ -970,7 +1128,7 @@ describe('CredentialManagementComponent', () => {
 
       const call = calls[calls.length - 1];
       expect(call.kind).toBe('list');
-      expect(call.filters.credential_configuration_id).toBe('doctor.sd.1');
+      expect(call.filters.life_cycle_status).toEqual(['VALID']);
       expect(component.search()).toBeNull();
     });
 
@@ -1029,23 +1187,16 @@ describe('CredentialManagementComponent', () => {
 
   it('follows a language change in the names of the states and the entries', () => {
     const translate = TestBed.inject(TranslateService);
-    translate.setTranslation('en', { credentialManagement: { statusLabel: { VALID: 'Valid' } } }, true);
+    translate.setTranslation('en', { credentialDetails: { VALID: 'VALID' } }, true);
 
     translate.use('en');
 
     expect(component.statusOptions().find(option => option.value === 'VALID')!.label).toBe('Valid');
     expect(component.entryOptions().find(option => option.value === 'doctor.sd.1')!.label).toBe('Doctor ID');
   });
-  describe('tabs (AD-6)', () => {
-    it('link to the main view and to the archived view', () => {
-      const main = el('#tab-main') as HTMLAnchorElement;
-      const archived = el('#tab-archived') as HTMLAnchorElement;
-
-      expect(main.getAttribute('href')).toBe('/organization/credentials');
-      expect(archived.getAttribute('href')).toBe('/organization/credentials/archived');
-      expect(main.textContent).toContain('credentialManagement.tabs.main');
-      expect(archived.textContent).toContain('credentialManagement.tabs.archived');
-    });
+  it('shows no tabs: the list looks as it did before the query API', () => {
+    expect(el('#tab-main')).toBeNull();
+    expect(el('#tab-archived')).toBeNull();
   });
 
   describe('archived view (AC-12, FR-11)', () => {
@@ -1073,16 +1224,17 @@ describe('CredentialManagementComponent', () => {
       expect(calls[0].filters.life_cycle_status).toEqual(['ARCHIVED']);
     });
 
-    it('has no state filter, but keeps the entry filter and the search', () => {
+    it('has no state filter, but keeps the type filter and the search', () => {
       expect(archivedEl('#status-filter')).toBeNull();
-      expect(archivedEl('#entry-filter')).not.toBeNull();
+      expect(archivedEl('#type-filter')).not.toBeNull();
       expect(archivedEl('app-issuance-search')).not.toBeNull();
     });
 
     it('keeps its own filters apart from the main view', () => {
-      archived.onEntryFilterChange('doctor.sd.1');
+      archived.onTypeFilterChange(['doctor.sd.1']);
 
-      expect(calls[calls.length - 1].filters).toEqual({ life_cycle_status: ['ARCHIVED'], credential_configuration_id: 'doctor.sd.1' });
+      expect(archived.selectedTypes()).toEqual(['doctor.sd.1']);
+      expect(component.selectedTypes()).toEqual([]);
     });
 
     it('says "No hay atestaciones archivadas." when there is none, with no button to issue', () => {
@@ -1145,9 +1297,9 @@ describe('CredentialManagementComponent', () => {
       answerPlatform({ issuances: [summary({ tenant: 'sandbox' }), summary({ id: 'b', tenant: 'red-logistica', credential_configuration_id: 'label.w3c.1' })], next_cursor: null });
 
       expect(calls[0].filters.tenant).toBeUndefined();
-      expect(platformHeaders()[0]).toBe('credentialManagement.columns.tenant');
-      const entries = Array.from(platformFixture.nativeElement.querySelectorAll('td.mat-column-entry') as NodeListOf<HTMLElement>).map(td => td.textContent!.trim());
-      expect(entries).toEqual(['doctor.sd.1', 'label.w3c.1']);
+      expect(platformHeaders()[0]).toBe('credentialManagement.tenant');
+      const types = Array.from(platformFixture.nativeElement.querySelectorAll('td.mat-column-credential_type') as NodeListOf<HTMLElement>).map(td => td.textContent!.trim());
+      expect(types).toEqual(expect.arrayContaining(['doctor.sd.1', 'credentialManagement.typeFamily.label']));
     });
 
     it('shows the tenant column even before any row arrives', () => {
@@ -1178,8 +1330,18 @@ describe('CredentialManagementComponent', () => {
       expect(calls[calls.length - 1].filters.tenant).toBe('sandbox');
     });
 
-    it('offers no entry filter and searches by name only', () => {
-      expect(platformEl('#entry-filter')).toBeNull();
+    it('offers as types the technical id of the loaded entries and the one chosen, and sends it to the API', () => {
+      answerPlatform({ issuances: [summary({ tenant: 'sandbox' }), summary({ id: 'b', tenant: 'kpmg', credential_configuration_id: 'label.w3c.1' })], next_cursor: null });
+
+      expect(platform.typeOptions().map(option => option.value)).toEqual(['doctor.sd.1', 'label.w3c.1']);
+
+      platform.onTypeFilterChange(['gone.sd.1']);
+
+      expect(calls[calls.length - 1].filters.credential_configuration_id).toBe('gone.sd.1');
+      expect(platform.typeOptions().map(option => option.label)).toContain('gone.sd.1');
+    });
+
+    it('searches by name only', () => {
       expect(platformEl('#search-by')).toBeNull();
 
       const search = platformEl('#search-input') as HTMLInputElement;
