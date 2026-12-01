@@ -50,8 +50,9 @@ describe('attestation section translations', () => {
     ['messages.search.noMatchName', 'Ninguna atestación coincide con este nombre.'],
     ['messages.search.rateLimited', 'Has hecho muchas búsquedas seguidas. Espera un minuto y vuelve a intentarlo.'],
     ['messages.search.invalidRequest', 'No se ha podido hacer la búsqueda. Revisa lo que has escrito.'],
-    ['messages.actions.withdrawn', 'El proceso ha quedado retirado. La oferta ya no se puede usar.'],
-    ['messages.actions.archived', 'El proceso ha quedado archivado. Lo encontrarás en Archivadas.'],
+    // The outcome of withdraw and archive keeps the wording the section had before the query API (STG).
+    ['messages.actions.withdrawn', 'La credencial ha sido retirada correctamente.'],
+    ['messages.actions.archived', 'La credencial ha sido archivada correctamente.'],
     ['messages.actions.alreadyDone', 'Este proceso ya estaba retirado o archivado. El detalle se actualiza.'],
     ['messages.actions.notAllowed', 'Este proceso ya no admite esta acción. El detalle se actualiza.'],
     ['messages.actions.forbidden', 'No puedes realizar esta acción sobre este proceso.'],

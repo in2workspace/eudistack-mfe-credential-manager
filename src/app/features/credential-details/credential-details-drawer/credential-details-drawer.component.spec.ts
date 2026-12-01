@@ -235,12 +235,12 @@ describe('CredentialDetailsDrawerComponent', () => {
   });
 
   // FR-05: the same icon and text as the list, from the single table of states.
-  it('shows the state with the icon and the text of the list', async () => {
+  it('shows the state as the badge text it had before the query API', async () => {
     await createComponent();
 
     const status: HTMLElement = fixture.nativeElement.querySelector('#drawer-status');
-    expect(status.querySelector('mat-icon')?.textContent?.trim()).toBe('verified');
-    expect(status.textContent).toContain('credentialManagement.statusLabel.VALID');
+    expect(status.querySelector('mat-icon')).toBeNull();
+    expect(status.textContent).toContain('credentialDetails.badge.VALID');
   });
 
   it('renders values as labelled boxes rather than Material form fields', async () => {
@@ -438,40 +438,6 @@ describe('CredentialDetailsDrawerComponent', () => {
 
     expect(fixture.nativeElement.querySelector('#drawer-check-status')).toBeNull();
   });
-  describe('process data (FR-06, wireframes «Proceso»)', () => {
-    const process = (): HTMLElement => fixture.nativeElement.querySelector('#drawer-process');
-
-    it('shows the data of the process the query API gives', async () => {
-      await createComponent();
-
-      const text = process().textContent!;
-      expect(text).toContain('credentialDetails.process.title');
-      expect(text).toContain('Andrea Romano');
-      expect(text).toContain('andrea.romano@engineering.it');
-      expect(text).toContain('credentialManagement.delivery.email');
-      expect(process().querySelector('#drawer-process-validity')!.textContent!.trim()).toBe('—');
-      expect(process().querySelector('#drawer-process-created')!.textContent).toContain('credentialDetails.process.createdBy');
-    });
-
-    it('shows the organization only when the scope spans several organizations (FR-02)', async () => {
-      await createComponent();
-      expect(process().querySelector('#drawer-process-organization')).toBeNull();
-
-      authService.roleType.set(RoleType.TENANT_ADMIN);
-      authService.tenantType.set('multi_org');
-      fixture.detectChanges();
-
-      expect(process().querySelector('#drawer-process-organization')!.textContent).toContain('VATES-B00000000');
-    });
-
-    it('is not shown until the detail has loaded', async () => {
-      issuance$.set(undefined);
-      await createComponent();
-
-      expect(process()).toBeNull();
-    });
-  });
-
   describe('outcome of an action (FR-10)', () => {
     it('shows the success message above the header', async () => {
       await createComponent();

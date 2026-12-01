@@ -110,6 +110,24 @@
     "email": "Correu electrònic"
   },
   "credentialDetails": {
+    "badge": {
+      "DRAFT": "Credencial en esborrany",
+      "PEND_SIGNATURE": "Pendent de signatura",
+      "PEND_DOWNLOAD": "Pendent de descàrrega",
+      "ISSUED": "Credencial emesa",
+      "VALID": "Credencial vàlida",
+      "EXPIRED": "Credencial expirada",
+      "REVOKED": "Credencial revocada",
+      "WITHDRAWN": "Credencial retirada",
+      "ARCHIVED": "Credencial arxivada"
+    },
+    "DRAFT": "ESBORRANY",
+    "ISSUED": "EMÈS",
+    "VALID": "VÀLID",
+    "REVOKED": "REVOCAT",
+    "EXPIRED": "EXPIRAT",
+    "WITHDRAWN": "RETIRAT",
+    "ARCHIVED": "ARXIVAT",
     "process": {
       "title": "Procés",
       "subject": "Subjecte",
@@ -202,14 +220,14 @@
       "generic": "No s'ha pogut revocar l'atestació. No s'ha canviat res."
     },
     "withdrawCredentialConfirm": {
-      "title": "Retirar aquest procés?",
-      "message": "L'oferta deixarà de funcionar i la persona no podrà obtenir l'atestació. No es pot desfer.",
-      "confirm": "Retirar"
+      "title": "Vols retirar la credencial?",
+      "message": "Aquesta acció no es pot desfer.",
+      "confirm": "Sí, retira-la"
     },
     "archiveCredentialConfirm": {
-      "title": "Arxivar aquest procés?",
-      "message": "El procés passarà a Arxivades. No es pot desfer.",
-      "confirm": "Arxivar"
+      "title": "Vols arxivar la credencial?",
+      "message": "Aquesta acció no es pot desfer.",
+      "confirm": "Sí, arxiva-la"
     }
   },
   "credentialOffer": {
@@ -241,6 +259,16 @@
     }
   },
   "credentialManagement": {
+    "tenant": "Tenant",
+    "organizationId": "ID de l’organització",
+    "credentialType": "Tipus",
+    "issuedOn": "Emesa el",
+    "expiresOn": "Expira el",
+    "updated": "Actualitzat",
+    "action": "Acció",
+    "search": "Buscar per",
+    "searchLabelSubject": "subjecte",
+    "searchPlaceholderSubject": "Joan Garcia",
     "tabs": {
       "label": "Vistes d'atestacions",
       "main": "Atestacions",
@@ -297,8 +325,8 @@
         "internalError": "No s'ha pogut carregar el detall. Torna-ho a provar d'aquí a uns minuts."
       },
       "actions": {
-        "withdrawn": "El procés ha quedat retirat. L'oferta ja no es pot fer servir.",
-        "archived": "El procés ha quedat arxivat. El trobaràs a Arxivades.",
+        "withdrawn": "La credencial ha estat retirada correctament.",
+        "archived": "La credencial ha estat arxivada correctament.",
         "alreadyDone": "Aquest procés ja estava retirat o arxivat. El detall s'actualitza.",
         "notAllowed": "Aquest procés ja no admet aquesta acció. El detall s'actualitza.",
         "forbidden": "No pots fer aquesta acció sobre aquest procés.",
@@ -715,6 +743,14 @@
     "retry-btn": "Tornar a intentar",
     "unavailable-title": "Credencial no disponible",
     "unavailable-description": "La credencial ja no està disponible. Posa't en contacte amb la teva organització per emetre'n una de nova."
+  },
+  "sort": {
+    "label": "Ordenar per:",
+    "recentlyAdded": "Afegides recentment",
+    "oldestAdded": "Afegides fa més temps",
+    "subjectAsc": "Subjecte (A-Z)",
+    "subjectDesc": "Subjecte (Z-A)",
+    "custom": "Personalitzat"
   },
   "filters": {
     "selectAnOption": "Selecciona una opció",

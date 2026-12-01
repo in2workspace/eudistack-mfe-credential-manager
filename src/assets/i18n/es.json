@@ -111,6 +111,24 @@
     "email": "Correo electrónico"
   },
 "credentialDetails": {
+    "badge": {
+      "DRAFT": "Credencial en borrador",
+      "PEND_SIGNATURE": "Pendiente de firma",
+      "PEND_DOWNLOAD": "Pendiente de descarga",
+      "ISSUED": "Credencial emitida",
+      "VALID": "Credencial válida",
+      "EXPIRED": "Credencial expirada",
+      "REVOKED": "Credencial revocada",
+      "WITHDRAWN": "Credencial retirada",
+      "ARCHIVED": "Credencial archivada"
+    },
+    "DRAFT": "BORRADOR",
+    "ISSUED": "EMITIDO",
+    "VALID": "VÁLIDO",
+    "REVOKED": "REVOCADO",
+    "EXPIRED": "EXPIRADO",
+    "WITHDRAWN": "RETIRADO",
+    "ARCHIVED": "ARCHIVADO",
     "process": {
       "title": "Proceso",
       "subject": "Sujeto",
@@ -203,14 +221,14 @@
       "generic": "No se ha podido revocar la atestación. No se ha cambiado nada."
     },
     "withdrawCredentialConfirm": {
-      "title": "¿Retirar este proceso?",
-      "message": "La oferta dejará de funcionar y la persona no podrá obtener la atestación. No se puede deshacer.",
-      "confirm": "Retirar"
+      "title": "¿Retirar credencial?",
+      "message": "Esta acción no se puede deshacer.",
+      "confirm": "Sí, retirar"
     },
     "archiveCredentialConfirm": {
-      "title": "¿Archivar este proceso?",
-      "message": "El proceso pasará a Archivadas. No se puede deshacer.",
-      "confirm": "Archivar"
+      "title": "¿Archivar credencial?",
+      "message": "Esta acción no se puede deshacer.",
+      "confirm": "Sí, archivar"
     }
   },
   "credentialOffer": {
@@ -242,6 +260,16 @@
     }
   },
   "credentialManagement": {
+    "tenant": "Tenant",
+    "organizationId": "ID de organización",
+    "credentialType": "Tipo",
+    "issuedOn": "Emitida el",
+    "expiresOn": "Expira el",
+    "updated": "Actualizado",
+    "action": "Acción",
+    "search": "Buscar por",
+    "searchLabelSubject": "sujeto",
+    "searchPlaceholderSubject": "Juan García",
     "tabs": {
       "label": "Vistas de atestaciones",
       "main": "Atestaciones",
@@ -298,8 +326,8 @@
         "internalError": "No se ha podido cargar el detalle. Inténtalo de nuevo en unos minutos."
       },
       "actions": {
-        "withdrawn": "El proceso ha quedado retirado. La oferta ya no se puede usar.",
-        "archived": "El proceso ha quedado archivado. Lo encontrarás en Archivadas.",
+        "withdrawn": "La credencial ha sido retirada correctamente.",
+        "archived": "La credencial ha sido archivada correctamente.",
         "alreadyDone": "Este proceso ya estaba retirado o archivado. El detalle se actualiza.",
         "notAllowed": "Este proceso ya no admite esta acción. El detalle se actualiza.",
         "forbidden": "No puedes realizar esta acción sobre este proceso.",
@@ -716,6 +744,14 @@
     "retry-btn": "Reintentar",
     "unavailable-title": "Credencial no disponible",
     "unavailable-description": "La credencial ya no está disponible. Ponte en contacto con tu organización para emitir una nueva."
+  },
+  "sort": {
+    "label": "Ordenar por:",
+    "recentlyAdded": "Añadidas recientemente",
+    "oldestAdded": "Añadidas hace más tiempo",
+    "subjectAsc": "Sujeto (A-Z)",
+    "subjectDesc": "Sujeto (Z-A)",
+    "custom": "Personalizado"
   },
   "filters": {
     "selectAnOption": "Selecciona una opción",

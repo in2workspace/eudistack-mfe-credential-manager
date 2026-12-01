@@ -111,6 +111,24 @@
     "email": "Email"
   },
   "credentialDetails": {
+    "badge": {
+      "DRAFT": "Draft credential",
+      "PEND_SIGNATURE": "Pending signature",
+      "PEND_DOWNLOAD": "Pending download",
+      "ISSUED": "Credential issued",
+      "VALID": "Credential is valid",
+      "EXPIRED": "Credential expired",
+      "REVOKED": "Credential revoked",
+      "WITHDRAWN": "Credential withdrawn",
+      "ARCHIVED": "Credential archived"
+    },
+    "DRAFT": "DRAFT",
+    "ISSUED": "ISSUED",
+    "VALID": "VALID",
+    "REVOKED": "REVOKED",
+    "EXPIRED": "EXPIRED",
+    "WITHDRAWN": "WITHDRAWN",
+    "ARCHIVED": "ARCHIVED",
     "process": {
       "title": "Process",
       "subject": "Subject",
@@ -203,14 +221,14 @@
       "generic": "The attestation could not be revoked. Nothing has been changed."
     },
     "withdrawCredentialConfirm": {
-      "title": "Withdraw this process?",
-      "message": "The offer will stop working and the person will not be able to obtain the attestation. This cannot be undone.",
-      "confirm": "Withdraw"
+      "title": "Withdraw credential?",
+      "message": "This action cannot be undone.",
+      "confirm": "Yes, withdraw"
     },
     "archiveCredentialConfirm": {
-      "title": "Archive this process?",
-      "message": "The process will move to Archived. This cannot be undone.",
-      "confirm": "Archive"
+      "title": "Archive credential?",
+      "message": "This action cannot be undone.",
+      "confirm": "Yes, archive"
     }
   },
   "credentialOffer": {
@@ -242,6 +260,16 @@
     }
   },
   "credentialManagement": {
+    "tenant": "Tenant",
+    "organizationId": "Organization ID",
+    "credentialType": "Type",
+    "issuedOn": "Issued on",
+    "expiresOn": "Expires on",
+    "updated": "Updated",
+    "action": "Action",
+    "search": "Search by",
+    "searchLabelSubject": "subject",
+    "searchPlaceholderSubject": "Joe Doe",
     "tabs": {
       "label": "Attestation views",
       "main": "Attestations",
@@ -298,8 +326,8 @@
         "internalError": "The detail could not be loaded. Try again in a few minutes."
       },
       "actions": {
-        "withdrawn": "The process has been withdrawn. The offer can no longer be used.",
-        "archived": "The process has been archived. You will find it in Archived.",
+        "withdrawn": "The credential was withdrawn successfully.",
+        "archived": "The credential was archived successfully.",
         "alreadyDone": "This process was already withdrawn or archived. The detail is updated.",
         "notAllowed": "This process no longer allows this action. The detail is updated.",
         "forbidden": "You cannot perform this action on this process.",
@@ -716,6 +744,14 @@
     "retry-btn": "Try Again",
     "unavailable-title": "Credential Unavailable",
     "unavailable-description": "The credential is no longer available. Please contact your organization to issue a new one."
+  },
+  "sort": {
+    "label": "Sort by:",
+    "recentlyAdded": "Recently added",
+    "oldestAdded": "Oldest added",
+    "subjectAsc": "Subject (A-Z)",
+    "subjectDesc": "Subject (Z-A)",
+    "custom": "Custom"
   },
   "filters": {
     "selectAnOption": "Select an option",
