@@ -36,8 +36,8 @@ export const UNRESTRICTED_TENANTS: readonly string[] = ['sandbox', 'platform'];
  */
 export const TENANT_RESTRICTED_CREDENTIAL_TYPES: Readonly<Record<string, readonly string[]>> = {
   doctorid: ['cgcom'],
-  'gx.labelcredential': ['dome'],
-  'learcredential.machine': ['dome'],
+  'gx.labelcredential': ['dome', 'dome-dev2'],
+  'learcredential.machine': ['dome', 'dome-dev2'],
   'eu.europa': [], //only for unrestricted tenants
 };
 
