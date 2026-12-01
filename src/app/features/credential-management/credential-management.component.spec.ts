@@ -375,6 +375,44 @@ describe('CredentialManagementComponent', () => {
       expect(component.sortOption()).toBeNull();
     });
 
+    it.each([
+      ['tenant', 'asc', ['a', 'b', 'c']],
+      ['organization_identifier', 'asc', ['b', 'a', 'c']],
+      ['subject', 'asc', ['b', 'c', 'a']],
+      ['credential_type', 'asc', ['a', 'c', 'b']],
+      ['status', 'asc', ['c', 'b', 'a']],
+      ['expires', 'asc', ['b', 'a', 'c']],
+      ['updated', 'desc', ['c', 'a', 'b']],
+      ['unknown', 'asc', ['a', 'b', 'c']],
+      ['issued', '', ['a', 'b', 'c']],
+    ] as const)('sorts the loaded rows by %s %s, empty text last', (active, direction, expected) => {
+      TestBed.inject(CredentialActionsService).actionCompleted$.next();
+      answer({
+        issuances: [
+          summary({ id: 'a', tenant: 'alpha', organization_identifier: 'VATES-B', subject: 'Zoe', credential_configuration_id: 'learcredential.employee.sd.1',
+            life_cycle_status: 'VALID', valid_until: '2027-06-01T00:00:00Z', updated: '2026-02-01T00:00:00Z' }),
+          summary({ id: 'b', tenant: 'beta', organization_identifier: 'VATES-A', subject: 'Álvaro', credential_configuration_id: 'doctor.sd.1',
+            life_cycle_status: 'REVOKED', valid_until: '2027-01-01T00:00:00Z', updated: '2026-01-01T00:00:00Z' }),
+          summary({ id: 'c', tenant: undefined, organization_identifier: '', subject: 'Ana', credential_configuration_id: 'label.w3c.1',
+            life_cycle_status: 'WITHDRAWN', valid_until: null, updated: '2026-03-01T00:00:00Z' }),
+        ],
+        next_cursor: null,
+      });
+
+      component.onTableSortChange({ active, direction });
+
+      expect(component.rows().map(row => row.id)).toEqual(expected);
+    });
+
+    it('takes the "Sort by" option before the table is shown', () => {
+      component.sort = undefined;
+
+      component.onSortOptionChange('oldestAdded');
+
+      expect(component.sortState()).toEqual({ active: 'issued', direction: 'asc' });
+      expect(component.sortOption()).toBe('oldestAdded');
+    });
+
     it('shows "No hay atestaciones con estos filtros" with "Quitar filtros" when they leave nothing, not as an error', () => {
       component.onStatusFilterChange(['REVOKED']);
       answer({ issuances: [], next_cursor: null });

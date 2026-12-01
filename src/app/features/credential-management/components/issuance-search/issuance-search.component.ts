@@ -102,10 +102,6 @@ export class IssuanceSearchComponent implements OnInit {
     }
   }
 
-  protected onTypeChange(type: string): void {
-    this.chosenType.set(type);
-  }
-
   protected onCriterionChange(value: string): void {
     if (value.startsWith('identifier:')) {
       this.chosenBy.set('identifier');
