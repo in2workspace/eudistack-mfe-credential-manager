@@ -84,11 +84,21 @@
   }
 }
 
+// The field and its hint: the hint floats below the field, out of the flow, so the toolbar does not grow
+// (and the title and the buttons do not move) while fewer than 3 characters are typed.
+.search-field-wrapper {
+  position: relative;
+}
+
 .search-hint {
-  flex-basis: 100%;
-  margin: 0;
+  position: absolute;
+  top: 100%;
+  left: 12px;
+  margin: 2px 0 0;
+  white-space: nowrap;
   color: var(--text-secondary, #6B7280);
   font-size: 0.8125rem;
+  pointer-events: none;
 }
 
 @media (width < 1025px) {
@@ -97,8 +107,12 @@
     min-width: 0;
   }
 
-  .search-field {
+  .search-field-wrapper {
     flex: 1 1 200px;
     min-width: 0;
+  }
+
+  .search-field {
+    width: 100%;
   }
 }

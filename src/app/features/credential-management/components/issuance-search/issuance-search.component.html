@@ -17,6 +17,8 @@
     </mat-form-field>
   }
 
+  <!-- The hint floats below the field, so the toolbar keeps its height while the person types -->
+  <div class="search-field-wrapper">
   <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search-field">
     <mat-label>{{ ('credentialManagement.search' | translate) + ' ' + fieldLabel() }}</mat-label>
     @if (canClear()) {
@@ -63,4 +65,5 @@
         | translate: { count: missingChars() } }}
     </p>
   }
+  </div>
 </div>
