@@ -36,7 +36,6 @@ import { getCredentialTypeFamilyKey, getCredentialTypeFamilyLabelKey } from 'src
 import {
   CredentialListStateService,
   IssuanceListMode,
-  MAIN_VIEW_FILTERABLE_STATUSES,
 } from './services/credential-list-state.service';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -51,6 +50,9 @@ const NOT_RETRYABLE_KEYS = new Set([
 interface DrawerHistoryState {
   openedFromList?: boolean;
 }
+
+/** The states the state filter offered before the query API (STG), in its order; the API resolves the choice. */
+const FILTERABLE_STATUSES: readonly IssuanceLifeCycleStatus[] = ['VALID', 'DRAFT', 'EXPIRED', 'REVOKED', 'WITHDRAWN', 'ARCHIVED'];
 
 type SortByOption = 'recentlyAdded' | 'oldestAdded' | 'subjectAsc' | 'subjectDesc';
 
@@ -228,7 +230,7 @@ export class CredentialManagementComponent implements OnInit, AfterViewInit {
 
   public readonly statusOptions = computed<FilterOption[]>(() => {
     this.currentLang();
-    return MAIN_VIEW_FILTERABLE_STATUSES.map(status => ({
+    return FILTERABLE_STATUSES.map(status => ({
       value: status,
       label: this.toSentenceCase(this.translate.instant(`credentialDetails.${status}`)),
     }));

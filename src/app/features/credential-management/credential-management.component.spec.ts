@@ -278,10 +278,16 @@ describe('CredentialManagementComponent', () => {
   describe('filters (AC-03)', () => {
     beforeEach(() => answer({ issuances: [summary()], next_cursor: null }));
 
-    it('offers every state but Archived, Issued included and no state of the former contract (EC-01)', () => {
-      expect(component.statusOptions().map(option => option.value)).toEqual(['DRAFT', 'WITHDRAWN', 'ISSUED', 'VALID', 'REVOKED', 'EXPIRED']);
+    it('offers the states it offered before the query API, Archived included', () => {
+      expect(component.statusOptions().map(option => option.value)).toEqual(['VALID', 'DRAFT', 'EXPIRED', 'REVOKED', 'WITHDRAWN', 'ARCHIVED']);
       // As before the query API: the uppercase state text of the detail, in sentence case.
-      expect(component.statusOptions()[0].label).toBe('Credentialdetails.draft');
+      expect(component.statusOptions()[0].label).toBe('Credentialdetails.valid');
+    });
+
+    it('asks the API for the archived processes when Archived is chosen', () => {
+      component.onStatusFilterChange(['ARCHIVED']);
+
+      expect(calls[1].filters.life_cycle_status).toEqual(['ARCHIVED']);
     });
 
     it('shows the three filters it had before the query API', () => {
