@@ -128,17 +128,6 @@
     "EXPIRED": "EXPIRAT",
     "WITHDRAWN": "RETIRAT",
     "ARCHIVED": "ARXIVAT",
-    "process": {
-      "title": "Procés",
-      "subject": "Subjecte",
-      "email": "Correu",
-      "organization": "Organització",
-      "delivery": "Lliurament",
-      "validity": "Vigència",
-      "created": "Creat",
-      "createdBy": "{{date}} per {{actor}}",
-      "updated": "Últim canvi"
-    },
     "revokedOn": "Revocada el",
     "dateAtTime": "{{date}} a les {{time}}",
     "loadError": "No s'ha pogut carregar la credencial.",
@@ -269,11 +258,6 @@
     "search": "Buscar per",
     "searchLabelSubject": "subjecte",
     "searchPlaceholderSubject": "Joan Garcia",
-    "tabs": {
-      "label": "Vistes d'atestacions",
-      "main": "Atestacions",
-      "archived": "Arxivades"
-    },
     "statusLabel": {
       "DRAFT": "Esborrany",
       "ISSUED": "Emesa",
@@ -284,17 +268,6 @@
       "ARCHIVED": "Arxivada",
       "unknown": "Desconegut"
     },
-    "columns": {
-      "entry": "Entrada",
-      "subject": "Subjecte",
-      "status": "Estat",
-      "delivery": "Lliurament",
-      "validity": "Vigència",
-      "created": "Creat",
-      "organization": "Organització",
-      "tenant": "Tenant",
-      "action": "Acció"
-    },
     "delivery": {
       "email": "Correu",
       "ui": "QR",
@@ -303,11 +276,7 @@
     "listFilters": {
       "tenant": "Tenant",
       "allTenants": "Tots",
-      "clearTenant": "Treure el filtre de tenant",
-      "status": "Estat",
-      "statusDefault": "Estat: tots menys Retirada",
-      "entry": "Entrada",
-      "allEntries": "Totes"
+      "clearTenant": "Treure el filtre de tenant"
     },
     "messages": {
       "list": {
@@ -337,22 +306,12 @@
       "signIn": "Inicia la sessió"
     },
     "listState": {
-      "none": "Encara no hi ha atestacions emeses.",
-      "noFilterMatches": "No hi ha atestacions amb aquests filtres.",
-      "clearFilters": "Treure filtres",
       "noArchived": "No hi ha atestacions arxivades.",
       "retry": "Torna-ho a provar",
       "loadMore": "Carregar-ne més"
     },
     "issuanceSearch": {
-      "by": "Cercar per",
-      "byIdentifier": "Identificador",
-      "byName": "Nom",
-      "identifierType": "Tipus",
-      "identifier": "Identificador",
-      "name": "Nom de la persona",
       "submit": "Cercar",
-      "clear": "Treure la cerca",
       "missingOne": "Escriu almenys 3 caràcters: en falta 1.",
       "missingMany": "Escriu almenys 3 caràcters: en falten {{count}}."
     },

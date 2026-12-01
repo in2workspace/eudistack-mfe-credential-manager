@@ -129,17 +129,6 @@
     "EXPIRED": "EXPIRED",
     "WITHDRAWN": "WITHDRAWN",
     "ARCHIVED": "ARCHIVED",
-    "process": {
-      "title": "Process",
-      "subject": "Subject",
-      "email": "Email",
-      "organization": "Organization",
-      "delivery": "Delivery",
-      "validity": "Validity",
-      "created": "Created",
-      "createdBy": "{{date}} by {{actor}}",
-      "updated": "Last change"
-    },
     "revokedOn": "Revoked on",
     "dateAtTime": "{{date}} at {{time}}",
     "loadError": "This credential could not be loaded.",
@@ -270,11 +259,6 @@
     "search": "Search by",
     "searchLabelSubject": "subject",
     "searchPlaceholderSubject": "Joe Doe",
-    "tabs": {
-      "label": "Attestation views",
-      "main": "Attestations",
-      "archived": "Archived"
-    },
     "statusLabel": {
       "DRAFT": "Draft",
       "ISSUED": "Issued",
@@ -285,17 +269,6 @@
       "ARCHIVED": "Archived",
       "unknown": "Unknown"
     },
-    "columns": {
-      "entry": "Entry",
-      "subject": "Subject",
-      "status": "Status",
-      "delivery": "Delivery",
-      "validity": "Validity",
-      "created": "Created",
-      "organization": "Organization",
-      "tenant": "Tenant",
-      "action": "Action"
-    },
     "delivery": {
       "email": "Email",
       "ui": "QR",
@@ -304,11 +277,7 @@
     "listFilters": {
       "tenant": "Tenant",
       "allTenants": "All",
-      "clearTenant": "Clear the tenant filter",
-      "status": "Status",
-      "statusDefault": "Status: all but Withdrawn",
-      "entry": "Entry",
-      "allEntries": "All"
+      "clearTenant": "Clear the tenant filter"
     },
     "messages": {
       "list": {
@@ -338,22 +307,12 @@
       "signIn": "Sign in"
     },
     "listState": {
-      "none": "There are no issued attestations yet.",
-      "noFilterMatches": "There are no attestations with these filters.",
-      "clearFilters": "Clear filters",
       "noArchived": "There are no archived attestations.",
       "retry": "Retry",
       "loadMore": "Load more"
     },
     "issuanceSearch": {
-      "by": "Search by",
-      "byIdentifier": "Identifier",
-      "byName": "Name",
-      "identifierType": "Type",
-      "identifier": "Identifier",
-      "name": "Name of the person",
       "submit": "Search",
-      "clear": "Clear the search",
       "missingOne": "Type at least 3 characters: 1 missing.",
       "missingMany": "Type at least 3 characters: {{count}} missing."
     },

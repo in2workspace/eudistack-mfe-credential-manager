@@ -62,8 +62,6 @@ describe('attestation section translations', () => {
     ['messages.list.internalError', 'No se ha podido cargar el listado. Inténtalo de nuevo en unos minutos.'],
     ['messages.search.internalError', 'No se ha podido hacer la búsqueda. Inténtalo de nuevo en unos minutos.'],
     ['messages.detail.internalError', 'No se ha podido cargar el detalle. Inténtalo de nuevo en unos minutos.'],
-    ['listState.none', 'Todavía no hay atestaciones emitidas.'],
-    ['listState.noFilterMatches', 'No hay atestaciones con estos filtros.'],
     ['listState.noArchived', 'No hay atestaciones archivadas.'],
   ])('says in Spanish %s as the PRD does', (key, text) => {
     expect(es[`credentialManagement.${key}`]).toBe(text);

@@ -129,17 +129,6 @@
     "EXPIRED": "EXPIRADO",
     "WITHDRAWN": "RETIRADO",
     "ARCHIVED": "ARCHIVADO",
-    "process": {
-      "title": "Proceso",
-      "subject": "Sujeto",
-      "email": "Correo",
-      "organization": "Organización",
-      "delivery": "Entrega",
-      "validity": "Vigencia",
-      "created": "Creado",
-      "createdBy": "{{date}} por {{actor}}",
-      "updated": "Último cambio"
-    },
     "revokedOn": "Revocada el",
     "dateAtTime": "{{date}} a las {{time}}",
     "loadError": "No se ha podido cargar la credencial.",
@@ -270,11 +259,6 @@
     "search": "Buscar por",
     "searchLabelSubject": "sujeto",
     "searchPlaceholderSubject": "Juan García",
-    "tabs": {
-      "label": "Vistas de atestaciones",
-      "main": "Atestaciones",
-      "archived": "Archivadas"
-    },
     "statusLabel": {
       "DRAFT": "Borrador",
       "ISSUED": "Emitida",
@@ -285,17 +269,6 @@
       "ARCHIVED": "Archivada",
       "unknown": "Desconocido"
     },
-    "columns": {
-      "entry": "Entrada",
-      "subject": "Sujeto",
-      "status": "Estado",
-      "delivery": "Entrega",
-      "validity": "Vigencia",
-      "created": "Creado",
-      "organization": "Organización",
-      "tenant": "Tenant",
-      "action": "Acción"
-    },
     "delivery": {
       "email": "Correo",
       "ui": "QR",
@@ -304,11 +277,7 @@
     "listFilters": {
       "tenant": "Tenant",
       "allTenants": "Todos",
-      "clearTenant": "Quitar el filtro de tenant",
-      "status": "Estado",
-      "statusDefault": "Estado: todos menos Retirada",
-      "entry": "Entrada",
-      "allEntries": "Todas"
+      "clearTenant": "Quitar el filtro de tenant"
     },
     "messages": {
       "list": {
@@ -338,22 +307,12 @@
       "signIn": "Iniciar sesión"
     },
     "listState": {
-      "none": "Todavía no hay atestaciones emitidas.",
-      "noFilterMatches": "No hay atestaciones con estos filtros.",
-      "clearFilters": "Quitar filtros",
       "noArchived": "No hay atestaciones archivadas.",
       "retry": "Reintentar",
       "loadMore": "Cargar más"
     },
     "issuanceSearch": {
-      "by": "Buscar por",
-      "byIdentifier": "Identificador",
-      "byName": "Nombre",
-      "identifierType": "Tipo",
-      "identifier": "Identificador",
-      "name": "Nombre de la persona",
       "submit": "Buscar",
-      "clear": "Quitar la búsqueda",
       "missingOne": "Escribe al menos 3 caracteres: falta 1.",
       "missingMany": "Escribe al menos 3 caracteres: faltan {{count}}."
     },

@@ -333,32 +333,52 @@ describe('CredentialManagementComponent', () => {
       expect(component.entryLabel('doctor.sd.1')).toBe('Médico');
     });
 
-    it('filters by organization and by type over the loaded rows, without asking the API again', () => {
+    it('filters by organization over the loaded rows, without asking the API again', () => {
       TestBed.inject(CredentialActionsService).actionCompleted$.next();
       answer({
         issuances: [
-          summary({ id: 'a', organization_identifier: 'VATES-A', credential_configuration_id: 'doctor.sd.1' }),
-          summary({ id: 'b', organization_identifier: 'VATES-B', credential_configuration_id: 'label.w3c.1' }),
-          summary({ id: 'c', organization_identifier: 'VATES-B', credential_configuration_id: 'doctor.sd.1' }),
+          summary({ id: 'a', organization_identifier: 'VATES-A' }),
+          summary({ id: 'b', organization_identifier: 'VATES-B' }),
+          summary({ id: 'c', organization_identifier: 'VATES-B' }),
         ],
         next_cursor: null,
       });
       const requests = calls.length;
 
       expect(component.organizationOptions().map(option => option.value)).toEqual(['VATES-A', 'VATES-B']);
-      expect(component.typeOptions().map(option => option.value)).toEqual(expect.arrayContaining(['LABEL', 'doctor.sd.1']));
 
       component.onOrganizationFilterChange(['VATES-B']);
       expect(component.rows().map(row => row.id)).toEqual(['b', 'c']);
-
-      component.onTypeFilterChange(['doctor.sd.1']);
-      expect(component.rows().map(row => row.id)).toEqual(['c']);
       expect(component.hasActiveFilters()).toBe(true);
       expect(calls).toHaveLength(requests);
 
       component.clearFilters();
       expect(component.rows()).toHaveLength(3);
       expect(calls).toHaveLength(requests);
+    });
+
+    it('sends the type to the API as one catalogue entry, the last one chosen (AC-03)', () => {
+      expect(component.typeOptions()).toEqual(component.entryOptions());
+
+      component.onTypeFilterChange(['doctor.sd.1']);
+      expect(calls[calls.length - 1].filters.credential_configuration_id).toBe('doctor.sd.1');
+      expect(calls[calls.length - 1].cursor).toBeUndefined();
+      expect(component.selectedTypes()).toEqual(['doctor.sd.1']);
+
+      component.onTypeFilterChange(['doctor.sd.1', 'label.w3c.1']);
+      expect(calls[calls.length - 1].filters.credential_configuration_id).toBe('label.w3c.1');
+      expect(component.selectedTypes()).toEqual(['label.w3c.1']);
+
+      component.onTypeFilterChange([]);
+      expect(calls[calls.length - 1].filters.credential_configuration_id).toBeUndefined();
+      expect(component.selectedTypes()).toEqual([]);
+    });
+
+    it('lets the state icon take the keyboard focus, so its text opens from the keyboard', () => {
+      TestBed.inject(CredentialActionsService).actionCompleted$.next();
+      answer({ issuances: [summary()], next_cursor: null });
+
+      expect(el('td.mat-column-status mat-icon')!.getAttribute('tabindex')).toBe('0');
     });
 
     it('sorts the loaded rows by the "Sort by" option and by the headers', () => {
@@ -1237,6 +1257,17 @@ describe('CredentialManagementComponent', () => {
       input.dispatchEvent(new Event('blur'));
 
       expect(calls[calls.length - 1].filters.tenant).toBe('sandbox');
+    });
+
+    it('offers as types the technical id of the loaded entries and the one chosen, and sends it to the API', () => {
+      answerPlatform({ issuances: [summary({ tenant: 'sandbox' }), summary({ id: 'b', tenant: 'kpmg', credential_configuration_id: 'label.w3c.1' })], next_cursor: null });
+
+      expect(platform.typeOptions().map(option => option.value)).toEqual(['doctor.sd.1', 'label.w3c.1']);
+
+      platform.onTypeFilterChange(['gone.sd.1']);
+
+      expect(calls[calls.length - 1].filters.credential_configuration_id).toBe('gone.sd.1');
+      expect(platform.typeOptions().map(option => option.label)).toContain('gone.sd.1');
     });
 
     it('searches by name only', () => {

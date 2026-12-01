@@ -32,7 +32,7 @@ import { AttestationCatalogService } from 'src/app/core/services/attestation-cat
 import { SessionExpiryService } from 'src/app/core/services/session-expiry.service';
 import { IssuanceSearchComponent } from './components/issuance-search/issuance-search.component';
 import { entryDisplayNames } from './helpers/entry-names.helpers';
-import { getCredentialTypeFamilyKey, getCredentialTypeFamilyLabelKey } from 'src/app/core/helpers/credential-type-family';
+import { getCredentialTypeFamilyLabelKey } from 'src/app/core/helpers/credential-type-family';
 import {
   CredentialListStateService,
   IssuanceListMode,
@@ -135,9 +135,8 @@ export class CredentialManagementComponent implements OnInit, AfterViewInit {
   /** Every row loaded so far from the API, with the state filter and the search already applied by it. */
   public readonly loadedRows = this.view.rows;
 
-  /** Organization and type filters, and the sort, as before the query API: over the rows loaded so far. */
+  /** Organization filter and sort, as before the query API: over the rows loaded so far (the API has neither). */
   public readonly selectedOrganizations = signal<string[]>([]);
-  public readonly selectedTypes = signal<string[]>([]);
   public readonly sortState = signal<Sort>({ active: 'issued', direction: 'desc' });
   /**
    * Currently selected "Sort by" option, kept in sync with the table's MatSort. null when the table is sorted by
@@ -146,13 +145,11 @@ export class CredentialManagementComponent implements OnInit, AfterViewInit {
   public readonly sortOption = signal<SortByOption | null>('recentlyAdded');
   protected readonly sortByOptions = Object.keys(SORT_BY_OPTIONS) as SortByOption[];
 
-  /** The rows shown: the loaded ones, narrowed by organization and type and sorted. */
+  /** The rows shown: the loaded ones, narrowed by organization and sorted. */
   public readonly rows = computed<IssuanceSummary[]>(() => {
     const organizations = this.selectedOrganizations();
-    const types = this.selectedTypes();
     const filtered = this.loadedRows().filter(row =>
-      (!organizations.length || organizations.includes(row.organization_identifier)) &&
-      (!types.length || types.includes(getCredentialTypeFamilyKey(row.credential_configuration_id)))
+      !organizations.length || organizations.includes(row.organization_identifier)
     );
     return this.sortRows(filtered, this.sortState());
   });
@@ -166,7 +163,7 @@ export class CredentialManagementComponent implements OnInit, AfterViewInit {
   public readonly isLoadingMore = computed(() => this.view.phase() === 'loadingMore');
   public readonly canLoadMore = computed(() => !!this.view.nextCursor() && this.view.phase() === 'ready');
   public readonly hasActiveFilters = computed(() =>
-    this.view.hasActiveFilters() || this.selectedOrganizations().length > 0 || this.selectedTypes().length > 0
+    this.view.hasActiveFilters() || this.selectedOrganizations().length > 0
   );
 
   private readonly isEmptyPage = computed(() => this.view.phase() === 'ready' && this.rows().length === 0);
@@ -209,16 +206,17 @@ export class CredentialManagementComponent implements OnInit, AfterViewInit {
       .map(value => ({ value, label: value }))
   );
 
-  /** The credential types of the rows loaded so far, by family (Empleado, Máquina, Etiqueta) or by entry. */
+  /**
+   * The options of the type filter, resolved by the API (AC-03): the catalogue entries of the tenant by their name.
+   * The platform reads no catalogue (FR-15), so it is offered the technical id of the entries of the loaded rows,
+   * plus the one chosen, so the choice never disappears from the list.
+   */
   public readonly typeOptions = computed<FilterOption[]>(() => {
-    this.currentLang();
-    this.entryNames();
-    const byFamily = new Map<string, string>();
-    for (const row of this.loadedRows()) {
-      const family = getCredentialTypeFamilyKey(row.credential_configuration_id);
-      if (!byFamily.has(family)) byFamily.set(family, this.typeLabel(row.credential_configuration_id));
-    }
-    return [...byFamily].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label));
+    if (!this.isPlatform()) return this.entryOptions();
+    const ids = new Set(this.loadedRows().map(row => row.credential_configuration_id).filter(Boolean));
+    const chosen = this.filters().entry;
+    if (chosen) ids.add(chosen);
+    return [...ids].sort((a, b) => a.localeCompare(b)).map(value => ({ value, label: value }));
   });
 
   public readonly displayedColumns = computed<string[]>(() => {
@@ -236,6 +234,11 @@ export class CredentialManagementComponent implements OnInit, AfterViewInit {
     }));
   });
   public readonly selectedStatuses = computed<string[]>(() => [...this.filters().statuses]);
+  /** The API filters by one catalogue entry at a time (AC-03): the type filter holds one value at most. */
+  public readonly selectedTypes = computed<string[]>(() => {
+    const entry = this.filters().entry;
+    return entry ? [entry] : [];
+  });
 
   /** The name of each catalogue entry of the tenant, from the issuer metadata and told apart when shared (AD-7). */
   private readonly entryNames = computed<Map<string, string>>(() => {
@@ -303,8 +306,11 @@ export class CredentialManagementComponent implements OnInit, AfterViewInit {
     this.selectedOrganizations.set(values);
   }
 
+  /** Choosing a type replaces the one chosen before, and the API resolves it; unticking it leaves every type. */
   public onTypeFilterChange(values: string[]): void {
-    this.selectedTypes.set(values);
+    const current = this.filters().entry;
+    const chosen = values.find(value => value !== current) ?? (current && values.includes(current) ? current : null);
+    this.listState.setEntry(this.mode, chosen);
   }
 
   /**
@@ -346,7 +352,6 @@ export class CredentialManagementComponent implements OnInit, AfterViewInit {
 
   public clearFilters(): void {
     this.selectedOrganizations.set([]);
-    this.selectedTypes.set([]);
     if (this.view.hasActiveFilters()) {
       this.listState.clearFilters(this.mode);
     }
