@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.13.2] - 2026-12-01
+
+### Added
+- **EUD-392 — DOME DEV2 tenant**: `dome-dev2` is a known tenant (`KNOWN_TENANTS`), and its catalogue shows the Gaia-X label and LEAR machine credentials, like `dome`'s (`TENANT_RESTRICTED_CREDENTIAL_TYPES`).
+
 ## [3.13.1] - 2026-12-01
 
 ### Changed

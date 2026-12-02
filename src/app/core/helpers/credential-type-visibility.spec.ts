@@ -46,6 +46,10 @@ describe('isCredentialTypeVisibleForTenant', () => {
       expect(isCredentialTypeVisibleForTenant(LABEL, 'dome')).toBe(true);
     });
 
+    it('should be visible to dome-dev2, the DOME DEV2 tenant', () => {
+      expect(isCredentialTypeVisibleForTenant(LABEL, 'dome-dev2')).toBe(true);
+    });
+
     it('should be hidden from every other restricted tenant', () => {
       for (const tenant of ['cgcom', 'kpmg', 'eudistack', 'calidalia', 'localhost']) {
         expect(isCredentialTypeVisibleForTenant(LABEL, tenant)).toBe(false);
@@ -64,6 +68,10 @@ describe('isCredentialTypeVisibleForTenant', () => {
   describe('lear credential machine', () => {
     it('should be visible to dome', () => {
       expect(isCredentialTypeVisibleForTenant(MACHINE, 'dome')).toBe(true);
+    });
+
+    it('should be visible to dome-dev2, the DOME DEV2 tenant', () => {
+      expect(isCredentialTypeVisibleForTenant(MACHINE, 'dome-dev2')).toBe(true);
     });
 
     it('should be hidden from every other restricted tenant', () => {
