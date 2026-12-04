@@ -75,13 +75,18 @@ function languages(value: unknown): Theme['i18n'] | null {
  */
 export function resolveTenantTheme(descriptor: unknown, tenant: string): Theme {
   const fallback = defaultTheme();
-  if (!isObject(descriptor) || !isObject(descriptor['branding'])) {
+  if (!isObject(descriptor)) {
     return fallback;
+  }
+  const tenantDomain = text(descriptor['tenantDomain']);
+  if (!isObject(descriptor['branding'])) {
+    return { ...fallback, tenantDomain };
   }
   const branding = descriptor['branding'];
   const base = fallback.branding;
 
   return {
+    tenantDomain,
     branding: {
       name: text(branding['name']) ?? base.name,
       primaryColor: color(branding['primaryColor']) ?? base.primaryColor,

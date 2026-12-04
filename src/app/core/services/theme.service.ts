@@ -8,6 +8,9 @@ import { defaultTheme } from '../theme/default-theme';
 import { resolveTenantTheme } from '../theme/resolve-tenant-theme';
 import { TenantService } from './tenant.service';
 
+/** Domain of the platform's own powers; never a tenant's power domain. */
+const PLATFORM_POWER_DOMAIN = 'EUDISTACK';
+
 /** Same budget as the Login: past it, the portal starts with the EUDIStack theme instead of waiting. */
 export const THEME_TIMEOUT_MS = 800;
 
@@ -103,8 +106,14 @@ export class ThemeService {
     return this.theme$.value;
   }
 
+  /**
+   * Domain carried by the tenant's powers: the theme's `tenantDomain`, else the tenant id upper-cased.
+   * The platform domain (EUDISTACK) is never a tenant's: tenants that reuse the EUDIStack theme
+   * (sandbox and platform are links to it in platform-assets) keep their own id, as the backends do.
+   */
   get tenantDomain(): string {
-    return this.tenantService.tenant().toUpperCase();
+    const domain = this.theme$.value?.tenantDomain?.trim();
+    return domain && domain.toUpperCase() !== PLATFORM_POWER_DOMAIN ? domain : this.tenantService.tenant().toUpperCase();
   }
 
   get knowledgeBaseUrl(): string {

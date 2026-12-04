@@ -15,6 +15,7 @@ import { DialogComponent } from 'src/app/shared/components/dialog/dialog-compone
 import { MeService } from './me.service';
 import { MeResponse } from '../models/dto/me-response.dto';
 import { TenantService } from './tenant.service';
+import { ThemeService } from './theme.service';
 
 const AUDIT_READ_POWER_TYPES = new Set(['organization', 'domain']);
 
@@ -102,6 +103,7 @@ export class AuthService{
   private readonly translate = inject(TranslateService);
   private readonly meService = inject(MeService);
   private readonly tenantService = inject(TenantService);
+  private readonly themeService = inject(ThemeService);
   private crossTenantDialogOpen = false;
 
   /**
@@ -467,8 +469,7 @@ export class AuthService{
   }
 
   private isAuthorizedForCurrentTenant(): boolean {
-    const tenant = this.tenantService.tenant();
-    return this.isSysAdmin() || this.hasPower('Onboarding', 'Execute', tenant);
+    return this.isSysAdmin() || this.hasPower('Onboarding', 'Execute', this.themeService.tenantDomain);
   }
 
   /**
@@ -761,7 +762,7 @@ export class AuthService{
    * by the audit API, never here. `hasPower` cannot serve: it ignores the power type.
    */
   public canAccessAudit(): boolean {
-    const tenant = this.tenantService.tenant().toLowerCase();
+    const tenant = this.themeService.tenantDomain.toLowerCase();
     return this.isSysAdmin() || (tenant !== '' && this.userPowers().some((p: Power) =>
       AUDIT_READ_POWER_TYPES.has(p.type)
       && p.function === 'Audit'

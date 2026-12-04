@@ -1,4 +1,6 @@
 export interface Theme {
+  /** Domain the tenant's powers carry (`power.domain`), e.g. DOME for dome-dev2; null = derive it from the tenant id. */
+  tenantDomain: string | null;
   branding: {
     name: string;
     primaryColor: string;

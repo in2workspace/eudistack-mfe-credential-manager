@@ -5,6 +5,7 @@ import { firstValueFrom, of, Subject, throwError } from 'rxjs';
 import { AuthService } from './auth.service';
 import { MeService } from './me.service';
 import { TenantService } from './tenant.service';
+import { ThemeService } from './theme.service';
 import { EventTypes, OidcSecurityService, PublicEventsService, ValidationResult } from 'angular-auth-oidc-client';
 import { UserDataAuthenticationResponse } from '../models/dto/user-data-authentication-response.dto';
 import { RoleType } from '../models/enums/auth-rol-type.enum';
@@ -92,6 +93,7 @@ describe('AuthService', () => {
   let service: AuthService;
   let mockPublicEventsService: jest.Mocked<any>;
   let tenantServiceMock: { tenant: jest.Mock };
+  let themeTenantDomain: string | null;
   let routerMock: { navigate: jest.Mock, url: string, navigated: boolean, events: Subject<unknown> };
   let meServiceMock: { fetchMe: jest.Mock };
 
@@ -137,6 +139,13 @@ describe('AuthService', () => {
       }))
     };
     tenantServiceMock = { tenant: jest.fn().mockReturnValue('localhost') };
+    themeTenantDomain = null;
+    // Mirrors ThemeService.tenantDomain: the theme value, else the tenant id upper-cased.
+    const themeServiceMock = {
+      get tenantDomain(): string {
+        return themeTenantDomain ?? tenantServiceMock.tenant().toUpperCase();
+      },
+    };
     routerMock = { navigate: jest.fn().mockResolvedValue(true), url: '/', navigated: true, events: new Subject() };
 
     TestBed.configureTestingModule({
@@ -148,6 +157,7 @@ describe('AuthService', () => {
         { provide: DialogWrapperService, useValue: dialogWrapperServiceMock },
         { provide: MeService, useValue: meServiceMock },
         { provide: TenantService, useValue: tenantServiceMock },
+        { provide: ThemeService, useValue: themeServiceMock },
         { provide: Router, useValue: routerMock },
       ]
     });
@@ -311,6 +321,20 @@ describe('AuthService', () => {
     it('true for the system administrator, who needs no Audit · Read', () => {
       (service as any).userPowers.set([auditPower('organization', 'EUDISTACK', 'Administration', 'System')]);
       expect(service.canAccessAudit()).toBe(true);
+    });
+
+    it('true with an Audit · Read power of the theme tenantDomain, not of the tenant id', () => {
+      tenantServiceMock.tenant.mockReturnValue('dome-dev2');
+      themeTenantDomain = 'DOME';
+      (service as any).userPowers.set([auditPower('organization', 'DOME')]);
+      expect(service.canAccessAudit()).toBe(true);
+    });
+
+    it('false with an Audit · Read power of the tenant id when the theme declares another tenantDomain', () => {
+      tenantServiceMock.tenant.mockReturnValue('dome-dev2');
+      themeTenantDomain = 'DOME';
+      (service as any).userPowers.set([auditPower('organization', 'dome-dev2')]);
+      expect(service.canAccessAudit()).toBe(false);
     });
 
     it('false with Audit · Read of another tenant', () => {
@@ -578,6 +602,50 @@ describe('AuthService', () => {
     service.handleLoginCallback();
     await new Promise<void>(resolve => setTimeout(resolve, 0));
     expect(logoutSpy).toHaveBeenCalled();
+  });
+
+  it('accepts a DOME power on tenant dome-dev2 when the theme declares tenantDomain DOME', async () => {
+    tenantServiceMock.tenant.mockReturnValue('dome-dev2');
+    themeTenantDomain = 'DOME';
+    oidcSecurityServiceMock.checkAuth.mockReturnValue(of({
+      isAuthenticated: true,
+      userData: { ...mockUserDataWithClaims, power: [{ function: 'Onboarding', action: 'Execute', domain: 'DOME', type: 'domain' }] },
+      accessToken: 'dome-token'
+    }));
+    const logoutSpy = jest.spyOn(service, 'logout');
+
+    service.handleLoginCallback();
+    await new Promise<void>(resolve => setTimeout(resolve, 0));
+    expect(logoutSpy).not.toHaveBeenCalled();
+  });
+
+  it('logs out a DOME-DEV2-only power when the theme declares tenantDomain DOME', async () => {
+    tenantServiceMock.tenant.mockReturnValue('dome-dev2');
+    themeTenantDomain = 'DOME';
+    oidcSecurityServiceMock.checkAuth.mockReturnValue(of({
+      isAuthenticated: true,
+      userData: { ...mockUserDataWithClaims, power: [{ function: 'Onboarding', action: 'Execute', domain: 'DOME-DEV2', type: 'domain' }] },
+      accessToken: 'dome-dev2-token'
+    }));
+    const logoutSpy = jest.spyOn(service, 'logout');
+
+    service.handleLoginCallback();
+    await new Promise<void>(resolve => setTimeout(resolve, 0));
+    expect(logoutSpy).toHaveBeenCalled();
+  });
+
+  it('without tenantDomain in the theme, accepts the upper-cased tenant id as power domain', async () => {
+    tenantServiceMock.tenant.mockReturnValue('dome-dev2');
+    oidcSecurityServiceMock.checkAuth.mockReturnValue(of({
+      isAuthenticated: true,
+      userData: { ...mockUserDataWithClaims, power: [{ function: 'Onboarding', action: 'Execute', domain: 'DOME-DEV2', type: 'domain' }] },
+      accessToken: 'fallback-token'
+    }));
+    const logoutSpy = jest.spyOn(service, 'logout');
+
+    service.handleLoginCallback();
+    await new Promise<void>(resolve => setTimeout(resolve, 0));
+    expect(logoutSpy).not.toHaveBeenCalled();
   });
 
   it('accepta login d\'un SysAdmin sense power Onboarding/Execute', (done) => {
