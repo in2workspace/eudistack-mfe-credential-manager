@@ -1,6 +1,7 @@
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { provideRouter } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Observable, of, Subject, switchMap, throwError, timer } from 'rxjs';
 import { AuthService } from 'src/app/core/services/auth.service';
@@ -82,6 +83,7 @@ describe('AuditComponent', () => {
       imports: [AuditComponent, TranslateModule.forRoot()],
       providers: [
         provideNoopAnimations(),
+        provideRouter([]),
         { provide: AuditEventsService, useValue: auditEvents },
         { provide: AuthService, useValue: authService }
       ]
@@ -734,6 +736,152 @@ describe('AuditComponent', () => {
         expect(actorField().value).toBe('u-1');
         expect(button('audit-consult-btn').disabled).toBe(false);
       });
+    });
+  });
+
+  // FR-12, AC-14: how many events are loaded and whether there are more, as in the list of credentials.
+  describe('the count', () => {
+    const useCountTexts = (): void => {
+      const translate = TestBed.inject(TranslateService);
+      translate.setTranslation('en', { audit: { resultsCount: '{{count}} events', resultsCountMore: '{{count}}+ events' } });
+      translate.use('en');
+    };
+
+    it('tells how many are loaded and that there are more, and grows with the next page', async () => {
+      useCountTexts();
+      auditEvents.list
+        .mockReturnValueOnce(of(page([event('e-1'), event('e-2')], 'cursor-1')))
+        .mockReturnValueOnce(of(page([event('e-3')])));
+      await open();
+
+      expect(text('#audit-count').trim()).toBe('2+ events');
+
+      button('audit-next-btn').click();
+      await settle();
+
+      expect(text('#audit-count').trim()).toBe('3 events');
+    });
+
+    it('is not shown while the first page is on its way', () => {
+      auditEvents.list.mockReturnValue(new Subject<AuditEventsPage>().asObservable());
+      fixture = TestBed.createComponent(AuditComponent);
+      fixture.detectChanges();
+
+      expect(element().querySelector('#audit-count')).toBeNull();
+    });
+
+    it('is not shown without events, nor when the first page fails', async () => {
+      auditEvents.list.mockReturnValueOnce(of(page([]))).mockReturnValueOnce(failsLater(problem('rate_limited', 429)));
+      await open();
+      expect(element().querySelector('#audit-count')).toBeNull();
+
+      button('audit-consult-btn').click();
+      await settle();
+      await settle();
+
+      expect(element().querySelector('#audit-error')).not.toBeNull();
+      expect(element().querySelector('#audit-count')).toBeNull();
+    });
+
+    // ES-01: the rows already loaded stay, and so does their count.
+    it('stays with the rows loaded when the next page fails', async () => {
+      useCountTexts();
+      auditEvents.list
+        .mockReturnValueOnce(of(page([event('e-1'), event('e-2')], 'cursor-1')))
+        .mockReturnValueOnce(failsLater(problem('rate_limited', 429)));
+      await open();
+
+      button('audit-next-btn').click();
+      await settle();
+      await settle();
+
+      expect(element().querySelector('#audit-error')).not.toBeNull();
+      expect(text('#audit-count').trim()).toBe('2+ events');
+    });
+  });
+
+  // FR-09, AC-15: an empty listing says whether it is the period or the filters, and the filters can be cleared.
+  describe('the empty state of the filters', () => {
+    const typeActor = (value: string): void => {
+      const field = element().querySelector('#audit-actor') as HTMLInputElement;
+      field.value = value;
+      field.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+
+    beforeEach(async () => {
+      auditEvents.list.mockReturnValue(of(page([])));
+      await open();
+    });
+
+    it('is shown, instead of the one of the period, when the active query has filters', async () => {
+      typeActor('nobody');
+      button('audit-consult-btn').click();
+      await settle();
+
+      expect(text('#audit-empty-filtered')).toContain('audit.emptyFiltered');
+      expect(button('audit-clear-filters-btn').textContent).toContain('audit.clearFilters');
+      expect(element().querySelector('#audit-empty')).toBeNull();
+    });
+
+    it('is not shown without filters: the period has no events', () => {
+      expect(text('#audit-empty')).toContain('audit.empty');
+      expect(element().querySelector('#audit-empty-filtered')).toBeNull();
+    });
+
+    // EC-06: the active query decides, not a filter typed and not applied.
+    it('depends on the query of the listing, not on a filter typed and not applied', () => {
+      typeActor('nobody');
+
+      expect(element().querySelector('#audit-empty')).not.toBeNull();
+      expect(element().querySelector('#audit-empty-filtered')).toBeNull();
+    });
+
+    it('«Quitar filtros» asks the same period without filters, at once, and empties the filters', async () => {
+      typeActor('nobody');
+      button('audit-consult-btn').click();
+      await settle();
+      const filtered = auditEvents.list.mock.calls[1][0];
+
+      button('audit-clear-filters-btn').click();
+      await settle();
+
+      expect(auditEvents.list).toHaveBeenCalledTimes(3);
+      const [query, cursor] = auditEvents.list.mock.calls[2];
+      expect(query.period).toBe(filtered.period);
+      expect(query.actorId).toBeUndefined();
+      expect(query.eventTypes).toEqual([]);
+      expect(cursor).toBeUndefined();
+      expect((element().querySelector('#audit-actor') as HTMLInputElement).value).toBe('');
+      expect(element().querySelector('#audit-empty')).not.toBeNull();
+    });
+  });
+
+  // FR-13, AC-16: the same «Ir al inicio» as the access denied notice.
+  describe('«Ir al inicio»', () => {
+    const home = (): HTMLAnchorElement => element().querySelector('#audit-home') as HTMLAnchorElement;
+
+    it('leads to the start page of the portal, with the text of the access denied notice', async () => {
+      await open();
+
+      expect(home().getAttribute('href')).toBe('/home');
+      expect(home().textContent).toContain('audit.denied.home');
+      expect(home().closest('header')).not.toBeNull();
+    });
+
+    it('is still there with filters applied and more pages loaded', async () => {
+      auditEvents.list
+        .mockReturnValueOnce(of(page([event('e-1')])))
+        .mockReturnValueOnce(of(page([event('e-2')], 'cursor-1')))
+        .mockReturnValueOnce(of(page([event('e-3')])));
+      await open();
+      (rows()[0].querySelector('.audit__filter-actor') as HTMLButtonElement).click();
+      await settle();
+      button('audit-next-btn').click();
+      await settle();
+
+      expect(rows()).toHaveLength(2);
+      expect(home().getAttribute('href')).toBe('/home');
     });
   });
 

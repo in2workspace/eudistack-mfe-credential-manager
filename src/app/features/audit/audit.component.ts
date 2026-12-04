@@ -1,6 +1,7 @@
 import { Component, computed, ElementRef, inject, OnInit, signal, viewChild } from '@angular/core';
-import { MatButton, MatIconButton } from '@angular/material/button';
+import { MatAnchor, MatButton, MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
+import { RouterLink } from '@angular/router';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslatePipe } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
@@ -16,7 +17,7 @@ import {
   AUDIT_MAX_PERIOD_DAYS, defaultAuditPeriod, oldestAuditDateValue, periodFromDates, toDateInputValue,
   validateAuditPeriod
 } from './helpers/audit-period.helpers';
-import { AuditActor, AuditEvent, AuditQuery } from './models/audit-event.model';
+import { AuditActor, AuditEvent, AuditQuery, hasFilters } from './models/audit-event.model';
 import { AUDIT_ACTOR_ID_MAX_LENGTH, AuditEventsService } from './services/audit-events.service';
 
 /**
@@ -29,7 +30,8 @@ import { AUDIT_ACTOR_ID_MAX_LENGTH, AuditEventsService } from './services/audit-
 @Component({
   selector: 'app-audit',
   imports: [
-    LocalizedDatePipe, MatButton, MatIcon, MatIconButton, MatSelectModule, SkeletonLoaderComponent, TranslatePipe
+    LocalizedDatePipe, MatAnchor, MatButton, MatIcon, MatIconButton, MatSelectModule, RouterLink,
+    SkeletonLoaderComponent, TranslatePipe
   ],
   templateUrl: './audit.component.html',
   styleUrl: './audit.component.scss'
@@ -52,6 +54,11 @@ export class AuditComponent implements OnInit {
   protected readonly error = signal<AuditErrorMessage | null>(null);
   /** A query has finished at least once: before that there is nothing to call empty. */
   protected readonly searched = signal(false);
+  /** The listing on screen is filtered by actor or type: its empty state is the filters' (FR-09, EC-06). */
+  protected readonly filtered = computed(() => {
+    const query = this.activeQuery();
+    return !!query && hasFilters(query);
+  });
 
   protected readonly maxPeriodDays = AUDIT_MAX_PERIOD_DAYS;
   protected readonly actorIdMaxLength = AUDIT_ACTOR_ID_MAX_LENGTH;
@@ -138,6 +145,15 @@ export class AuditComponent implements OnInit {
       return;
     }
     this.relaunch({ ...query, actorId: actor.id });
+  }
+
+  /** «Quitar filtros» of the empty state: the active period, without actor or types, at once (FR-09). */
+  protected clearFilters(): void {
+    const query = this.activeQuery();
+    if (!query || this.loading()) {
+      return;
+    }
+    this.relaunch({ period: query.period, eventTypes: [] });
   }
 
   protected changePeriod(): void {

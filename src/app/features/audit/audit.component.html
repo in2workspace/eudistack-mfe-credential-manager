@@ -1,6 +1,9 @@
 <section class="audit" aria-labelledby="audit-title">
   <header class="audit__header">
-    <h1 id="audit-title">{{ "audit.title" | translate }}</h1>
+    <div class="audit__heading">
+      <h1 id="audit-title">{{ "audit.title" | translate }}</h1>
+      <a mat-stroked-button routerLink="/home" id="audit-home">{{ "audit.denied.home" | translate }}</a>
+    </div>
     <p class="audit__description">{{ "audit.description" | translate }}</p>
   </header>
 
@@ -104,6 +107,9 @@
       }
     </div>
   } @else if (events().length > 0) {
+    <p class="audit__count" id="audit-count" aria-live="polite">
+      {{ (nextCursor() ? "audit.resultsCountMore" : "audit.resultsCount") | translate: { count: events().length } }}
+    </p>
     <div class="audit__table-wrap">
       <table class="audit__table" id="audit-table">
         <caption class="audit__sr-only">{{ "audit.table.caption" | translate }}</caption>
@@ -185,12 +191,26 @@
       </button>
     }
   } @else if (searched() && !error()) {
-    <div class="audit__state" id="audit-empty">
-      <p>{{ "audit.empty" | translate }}</p>
-      <button mat-stroked-button type="button" id="audit-change-period-btn" (click)="changePeriod()">
-        {{ "audit.change-period" | translate }}
-      </button>
-    </div>
+    @if (filtered()) {
+      <div class="audit__state" id="audit-empty-filtered">
+        <p>{{ "audit.emptyFiltered" | translate }}</p>
+        <button
+          mat-stroked-button
+          type="button"
+          id="audit-clear-filters-btn"
+          [disabled]="loading()"
+          (click)="clearFilters()">
+          {{ "audit.clearFilters" | translate }}
+        </button>
+      </div>
+    } @else {
+      <div class="audit__state" id="audit-empty">
+        <p>{{ "audit.empty" | translate }}</p>
+        <button mat-stroked-button type="button" id="audit-change-period-btn" (click)="changePeriod()">
+          {{ "audit.change-period" | translate }}
+        </button>
+      </div>
+    }
   }
 
   <p class="audit__footer" id="audit-footer">{{ "audit.footer" | translate }}</p>

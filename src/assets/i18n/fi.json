@@ -67,6 +67,10 @@
     "next-page": "Näytä lisää tuloksia",
     "empty": "Tällä ajanjaksolla ei ole tapahtumia.",
     "change-period": "Vaihda ajanjaksoa",
+    "resultsCount": "{{count}} tapahtumaa",
+    "resultsCountMore": "{{count}}+ tapahtumaa",
+    "emptyFiltered": "Tällä ajanjaksolla ei ole suodattimia vastaavia tapahtumia.",
+    "clearFilters": "Poista suodattimet",
     "footer": "Hakusi kirjataan.",
     "period": {
       "from": "Alkaen",
