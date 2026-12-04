@@ -230,6 +230,15 @@ describe('ThemeService', () => {
 
       expect(service.tenantDomain).toBe('CGCOM');
     });
+
+    it('ignores the platform domain EUDISTACK: sandbox reuses the EUDIStack theme and keeps SANDBOX', async () => {
+      tenant = 'sandbox';
+      const loading = service.load();
+      http.expectOne('/assets/tenants/sandbox/theme.json').flush({ ...CGCOM_THEME, tenantDomain: 'EUDISTACK' });
+      await loading;
+
+      expect(service.tenantDomain).toBe('SANDBOX');
+    });
   });
 
   describe('EUDIStack theme as fallback (AC-05)', () => {
