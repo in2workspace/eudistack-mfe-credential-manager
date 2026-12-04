@@ -751,7 +751,10 @@
     "filters": {
       "types": "Tipus d'esdeveniment",
       "allTypes": "Tots els tipus",
-      "typesSelected": "{{count}} tipus"
+      "typesSelected": "{{count}} tipus",
+      "actor": "Actor",
+      "actorHint": "Identificador exacte",
+      "byActor": "Filtrar per aquest actor"
     },
     "table": {
       "caption": "Esdeveniments d'auditoria",

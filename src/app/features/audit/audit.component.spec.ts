@@ -195,16 +195,20 @@ describe('AuditComponent', () => {
       expect(rows()[0].textContent).toContain('audit.actorKind.System');
     });
 
-    it('opens no detail: the rows are not links or buttons', async () => {
+    it('opens no detail: the only control of a row filters by its actor', async () => {
       await open();
 
-      expect(rows()[0].querySelector('a, button')).toBeNull();
+      expect(rows()[0].querySelector('a')).toBeNull();
+      expect(Array.from(rows()[0].querySelectorAll('button')).map(control => control.getAttribute('aria-label')))
+        .toEqual(['audit.filters.byActor']);
     });
 
-    // AC-07: a denied revocation reads in the language of the portal, never as the catalogue code.
+    // AC-07, AC-01: a denied revocation reads in the language of the portal, never as the catalogue code.
     describe.each([
       ['es', ['Revocación', 'Denegado', 'Ya estaba revocada']],
       ['en', ['Revocation', 'Denied', 'Already revoked']],
+      ['ca', ['Revocació', 'Denegat', 'Ja estava revocada']],
+      ['fi', ['Mitätöinti', 'Evätty', 'Oli jo mitätöity']],
     ])('with the %s translations', (language, expected) => {
       it('shows the type, the result and the reason of a denied revocation by name', async () => {
         const translate = TestBed.inject(TranslateService);
@@ -561,6 +565,175 @@ describe('AuditComponent', () => {
       expect(cursor).toBe('cursor-1');
       expect(query).toBe(auditEvents.list.mock.calls[1][0]);
       expect(query.eventTypes).toEqual(['Revocation']);
+    });
+  });
+
+  // FR-10, AC-03, AC-04: the exact actor.id, typed or taken from a row, resolved by the API.
+  describe('the actor filter', () => {
+    const actorField = (): HTMLInputElement => element().querySelector('#audit-actor') as HTMLInputElement;
+    const typeActor = (value: string): void => {
+      actorField().value = value;
+      actorField().dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+    const rowFilter = (index: number): HTMLButtonElement | null =>
+      rows()[index].querySelector('.audit__filter-actor');
+    const lastQuery = (): AuditQuery => auditEvents.list.mock.calls.at(-1)![0];
+
+    describe('typed', () => {
+      beforeEach(open);
+
+      it('is sent with «Consultar», without the spaces around it', async () => {
+        typeActor('  did:key:z6Mk-1 ');
+        expect(auditEvents.list).toHaveBeenCalledTimes(1);
+
+        button('audit-consult-btn').click();
+        await settle();
+
+        expect(lastQuery().actorId).toBe('did:key:z6Mk-1');
+      });
+
+      it('is not sent when it is blank', async () => {
+        typeActor('   ');
+
+        button('audit-consult-btn').click();
+        await settle();
+
+        expect(lastQuery().actorId).toBeUndefined();
+      });
+
+      it('accepts no more than the 200 characters the API accepts', () => {
+        expect(actorField().getAttribute('maxlength')).toBe('200');
+        expect(actorField().placeholder).toBe('audit.filters.actorHint');
+      });
+
+      // AC-13: actor and types in the same request.
+      it('goes with the event types in the same request', async () => {
+        typeActor('u-1');
+        (element().querySelector('#audit-types .mat-mdc-select-trigger') as HTMLElement).click();
+        await settle();
+        Array.from(document.querySelectorAll<HTMLElement>('mat-option'))
+          .find(option => option.textContent!.trim() === 'audit.eventType.Revocation')!.click();
+        await settle();
+
+        button('audit-consult-btn').click();
+        await settle();
+
+        expect(lastQuery()).toEqual(expect.objectContaining({ actorId: 'u-1', eventTypes: ['Revocation'] }));
+      });
+    });
+
+    it('is kept for the next page (AC-03)', async () => {
+      await open();
+      auditEvents.list
+        .mockReturnValueOnce(of(page([event('e-2')], 'cursor-1')))
+        .mockReturnValueOnce(of(page([event('e-3')])));
+      typeActor('u-1');
+      button('audit-consult-btn').click();
+      await settle();
+
+      typeActor('someone-else');
+      button('audit-next-btn').click();
+      await settle();
+
+      const [query, cursor] = auditEvents.list.mock.calls[2];
+      expect(cursor).toBe('cursor-1');
+      expect(query.actorId).toBe('u-1');
+    });
+
+    describe('from a row', () => {
+      const named = event('e-1', { actor: { kind: 'Person', id: 'u-1', name: 'Ana Pérez' } });
+
+      it('queries at once with the actor.id, not the name the cell shows', async () => {
+        auditEvents.list.mockReturnValue(of(page([named])));
+        await open();
+
+        rowFilter(0)!.click();
+        await settle();
+
+        expect(auditEvents.list).toHaveBeenCalledTimes(2);
+        expect(lastQuery().actorId).toBe('u-1');
+        expect(actorField().value).toBe('u-1');
+      });
+
+      it('has an accessible name and can be reached with the keyboard', async () => {
+        auditEvents.list.mockReturnValue(of(page([named])));
+        await open();
+
+        expect(rowFilter(0)!.getAttribute('aria-label')).toBe('audit.filters.byActor');
+        expect(rowFilter(0)!.tabIndex).toBeGreaterThanOrEqual(0);
+        expect(rowFilter(0)!.textContent!.trim()).toBe('');
+      });
+
+      // EC-07: the period and types of the listing, whatever the controls hold, and the controls back to them.
+      it('keeps the active period and types, even with other dates not applied, and puts the controls back', async () => {
+        auditEvents.list.mockReturnValue(of(page([named])));
+        await open();
+        const active = auditEvents.list.mock.calls[0][0];
+        const activeFrom = (element().querySelector('#audit-from') as HTMLInputElement).value;
+
+        setDates('2026-11-10', '2026-11-01');
+        rowFilter(0)!.click();
+        await settle();
+
+        expect(lastQuery().period).toBe(active.period);
+        expect(lastQuery().eventTypes).toEqual(active.eventTypes);
+        expect((element().querySelector('#audit-from') as HTMLInputElement).value).toBe(activeFrom);
+        expect((element().querySelector('#audit-to') as HTMLInputElement).value).toBe('2026-11-18');
+        expect(element().querySelector('#audit-period-error')).toBeNull();
+      });
+
+      it('replaces the actor typed before', async () => {
+        auditEvents.list.mockReturnValue(of(page([named])));
+        await open();
+        typeActor('someone-else');
+
+        rowFilter(0)!.click();
+        await settle();
+
+        expect(lastQuery().actorId).toBe('u-1');
+        expect(actorField().value).toBe('u-1');
+      });
+
+      // EC-01: the API does not limit actor.id when it is written, but rejects a longer actor_id.
+      it('is not offered for an identifier longer than 200 characters', async () => {
+        auditEvents.list.mockReturnValue(of(page([
+          event('long', { actor: { kind: 'System', id: 'x'.repeat(201) } }),
+          event('max', { actor: { kind: 'System', id: 'y'.repeat(200) } })
+        ])));
+        await open();
+
+        expect(rowFilter(0)).toBeNull();
+        expect(rowFilter(1)).not.toBeNull();
+      });
+
+      // EC-04: one query at a time.
+      it('is disabled while a query is on its way', async () => {
+        const pending = new Subject<AuditEventsPage>();
+        auditEvents.list.mockReturnValueOnce(of(page([named], 'cursor-1'))).mockReturnValueOnce(pending.asObservable());
+        await open();
+
+        button('audit-next-btn').click();
+        fixture.detectChanges();
+
+        expect(rowFilter(0)!.disabled).toBe(true);
+      });
+
+      // ES-02: the message with the seconds, and the controls with the query that was launched, to repeat it.
+      it('tells how long to wait when rate limited, keeping the controls with the actor', async () => {
+        auditEvents.list
+          .mockReturnValueOnce(of(page([named])))
+          .mockReturnValueOnce(failsLater(problem('rate_limited', 429, { 'Retry-After': '7' })));
+        await open();
+
+        rowFilter(0)!.click();
+        await settle();
+        await settle();
+
+        expect(text('#audit-error')).toContain('audit.error.rate_limited');
+        expect(actorField().value).toBe('u-1');
+        expect(button('audit-consult-btn').disabled).toBe(false);
+      });
     });
   });
 

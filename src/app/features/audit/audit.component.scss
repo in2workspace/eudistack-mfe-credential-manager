@@ -39,8 +39,16 @@
     }
   }
 
-  &__field--types {
+  &__field--types,
+  &__field--actor {
     min-width: 16rem;
+  }
+
+  &__actor {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem;
   }
 
   // Same box as the date fields: the select has no mat-form-field around it.
