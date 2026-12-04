@@ -12,6 +12,20 @@
   margin: 0 auto;
   padding: 1.5rem;
 
+  &__heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  &__count {
+    margin: 1.5rem 0 0.5rem;
+    font-size: 0.875rem;
+    color: var(--text-secondary, #6B7280);
+  }
+
   &__description {
     color: var(--text-secondary, #6B7280);
     margin: 0 0 1.5rem;

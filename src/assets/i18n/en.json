@@ -737,6 +737,10 @@
     "next-page": "Show more results",
     "empty": "There are no events in this period.",
     "change-period": "Change period",
+    "resultsCount": "{{count}} events",
+    "resultsCountMore": "{{count}}+ events",
+    "emptyFiltered": "There are no events that match the filters in this period.",
+    "clearFilters": "Clear filters",
     "footer": "Your queries are recorded.",
     "period": {
       "from": "From",

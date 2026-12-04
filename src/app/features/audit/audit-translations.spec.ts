@@ -57,6 +57,8 @@ describe.each(LANGUAGES)('audit translations (%s)', language => {
     [
       'navbar.menu.audit',
       'audit.empty',
+      'audit.emptyFiltered',
+      'audit.clearFilters',
       'audit.footer',
       'audit.error.period_archived',
       'audit.error.bad_request',
@@ -65,6 +67,12 @@ describe.each(LANGUAGES)('audit translations (%s)', language => {
       'audit.error.rate_limited',
       'audit.error.generic',
     ].forEach(key => expect(texts[key]).toBeTruthy());
+  });
+
+  // FR-12: how many events are loaded, and whether there are more.
+  it('counts the events loaded, with and without more to load', () => {
+    expect(texts['audit.resultsCount']).toContain('{{count}}');
+    expect(texts['audit.resultsCountMore']).toContain('{{count}}+');
   });
 
   it('tells how many seconds to wait in the rate-limit message', () => {

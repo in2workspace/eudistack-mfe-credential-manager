@@ -737,6 +737,10 @@
     "next-page": "Mostra més resultats",
     "empty": "No hi ha esdeveniments en aquest període.",
     "change-period": "Canviar període",
+    "resultsCount": "{{count}} esdeveniments",
+    "resultsCountMore": "{{count}}+ esdeveniments",
+    "emptyFiltered": "No hi ha esdeveniments que compleixin els filtres en aquest període.",
+    "clearFilters": "Treure els filtres",
     "footer": "Les teves consultes queden registrades.",
     "period": {
       "from": "Des de",
