@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.14.0] - 2026-12-04
+
+### Added
+- **EUD-398 — Audit filters by actor and event types**: the "Auditoría" section filters by "Tipos de evento" (several at once, grouped by category, with their translated names) and by "Actor" (exact identifier, typed or taken from a row with "Filtrar por este actor"). The audit API resolves both (`event_type`, `actor_id`), with the period, in one request sent with "Consultar"; the row button queries at once with the period and types on screen. The next page and a new period keep the filters, and an answer to an earlier query is dropped.
+- **EUD-398 — Count, empty state of the filters and "Ir al inicio"**: the listing tells how many events are loaded ("N eventos", "N+ eventos" while there are more); filters without matches show "No hay eventos que cumplan los filtros en este periodo." with "Quitar filtros"; the header links to the start page.
+- **EUD-398 — Audit in Catalan and Finnish**: the whole section and its menu entry.
+
+### Changed
+- **EUD-398 — Audit event catalogue 2.5.0**: categories, and the 14 event types and 17 reasons of the issuance portal, which were shown as "Evento desconocido" and "Motivo desconocido".
+- **EUD-398 — Error 400 of the audit API**: the message about the period only when the API rejects the period (`from`, `to`); any other 400, such as an unknown event type, shows the generic message.
+
 ## [3.13.2] - 2026-12-01
 
 ### Added

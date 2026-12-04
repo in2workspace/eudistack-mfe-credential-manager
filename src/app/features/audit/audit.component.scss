@@ -12,6 +12,20 @@
   margin: 0 auto;
   padding: 1.5rem;
 
+  &__heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  &__count {
+    margin: 1.5rem 0 0.5rem;
+    font-size: 0.875rem;
+    color: var(--text-secondary, #6B7280);
+  }
+
   &__description {
     color: var(--text-secondary, #6B7280);
     margin: 0 0 1.5rem;
@@ -37,6 +51,30 @@
       border-radius: 4px;
       font: inherit;
     }
+  }
+
+  &__field--types,
+  &__field--actor {
+    min-width: 16rem;
+  }
+
+  &__actor {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem;
+  }
+
+  // Same box as the date fields: the select has no mat-form-field around it.
+  &__select {
+    display: flex;
+    align-items: center;
+    min-height: 40px;
+    box-sizing: border-box;
+    padding: 0 0.5rem;
+    border: 1px solid var(--border-default, #D1D5DB);
+    border-radius: 4px;
+    font: inherit;
   }
 
   &__hint {
