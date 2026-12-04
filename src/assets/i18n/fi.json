@@ -78,6 +78,11 @@
         "tooOld": "Ajanjakso ei voi alkaa yli 90 päivää sitten. Vanhempia tapahtumia pyydetään tuesta."
       }
     },
+    "filters": {
+      "types": "Tapahtumatyypit",
+      "allTypes": "Kaikki tyypit",
+      "typesSelected": "{{count}} tyyppiä"
+    },
     "table": {
       "caption": "Auditointitapahtumat",
       "moment": "Aika",

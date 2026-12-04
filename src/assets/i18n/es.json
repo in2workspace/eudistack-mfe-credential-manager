@@ -748,6 +748,11 @@
         "tooOld": "El periodo no puede empezar hace más de 90 días. Los eventos más antiguos se piden a soporte."
       }
     },
+    "filters": {
+      "types": "Tipos de evento",
+      "allTypes": "Todos los tipos",
+      "typesSelected": "{{count}} tipos"
+    },
     "table": {
       "caption": "Eventos de auditoría",
       "moment": "Momento",

@@ -748,6 +748,11 @@
         "tooOld": "The period cannot start more than 90 days ago. Older events are requested from support."
       }
     },
+    "filters": {
+      "types": "Event types",
+      "allTypes": "All types",
+      "typesSelected": "{{count}} types"
+    },
     "table": {
       "caption": "Audit events",
       "moment": "Time",
