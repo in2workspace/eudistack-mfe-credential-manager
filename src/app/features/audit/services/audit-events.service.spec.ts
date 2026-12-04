@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { TenantService } from 'src/app/core/services/tenant.service';
-import { AuditEventsPage, AuditPeriod } from '../models/audit-event.model';
+import { AuditEventsPage, AuditPeriod, AuditQuery } from '../models/audit-event.model';
 import { AUDIT_PAGE_SIZE, AuditEventsService } from './audit-events.service';
 
 const AUDIT_URL = 'https://sandbox.dev.eudistack.net/audit';
@@ -16,6 +16,7 @@ describe('AuditEventsService', () => {
     from: new Date('2026-10-19T10:00:00.000Z'),
     to: new Date('2026-11-18T10:00:00.000Z')
   };
+  const query: AuditQuery = { period, eventTypes: [] };
   const page: AuditEventsPage = { events: [], next_cursor: null };
 
   beforeEach(() => {
@@ -33,7 +34,7 @@ describe('AuditEventsService', () => {
   afterEach(() => http.verify());
 
   it('asks the audit API of the tenant, newest first, 100 at a time', () => {
-    service.list(period).subscribe();
+    service.list(query).subscribe();
 
     const request = http.expectOne(req => req.url === EVENTS_URL);
     expect(request.request.method).toBe('GET');
@@ -46,7 +47,7 @@ describe('AuditEventsService', () => {
   });
 
   it('sends no cursor for the first page', () => {
-    service.list(period).subscribe();
+    service.list(query).subscribe();
 
     const request = http.expectOne(req => req.url === EVENTS_URL);
     expect(request.request.params.has('cursor')).toBe(false);
@@ -54,12 +55,42 @@ describe('AuditEventsService', () => {
   });
 
   it('sends the cursor, with the very same period and order, for a next page', () => {
-    service.list(period, 'c-1').subscribe();
+    service.list(query, 'c-1').subscribe();
 
     const request = http.expectOne(req => req.url === EVENTS_URL);
     expect(request.request.params.get('cursor')).toBe('c-1');
     expect(request.request.params.get('from')).toBe('2026-10-19T10:00:00.000Z');
     expect(request.request.params.get('order')).toBe('desc');
+    request.flush(page);
+  });
+
+  it('sends no filter when the query has none', () => {
+    service.list(query).subscribe();
+
+    const request = http.expectOne(req => req.url === EVENTS_URL);
+    expect(request.request.params.has('actor_id')).toBe(false);
+    expect(request.request.params.has('event_type')).toBe(false);
+    request.flush(page);
+  });
+
+  // The filters are resolved by the API (FR-10, FR-11): one request with the period, the actor and the types.
+  it('sends the actor and the event types, comma separated, for the API to filter', () => {
+    service.list({ period, actorId: 'did:key:z6Mk-1', eventTypes: ['SystemAuthenticated', 'Revocation'] }).subscribe();
+
+    const request = http.expectOne(req => req.url === EVENTS_URL);
+    expect(request.request.params.get('actor_id')).toBe('did:key:z6Mk-1');
+    expect(request.request.params.get('event_type')).toBe('SystemAuthenticated,Revocation');
+    expect(request.request.params.get('from')).toBe('2026-10-19T10:00:00.000Z');
+    request.flush(page);
+  });
+
+  it('sends the same filters with the cursor of a next page', () => {
+    service.list({ period, actorId: 'u-1', eventTypes: ['Revocation'] }, 'c-1').subscribe();
+
+    const request = http.expectOne(req => req.url === EVENTS_URL);
+    expect(request.request.params.get('cursor')).toBe('c-1');
+    expect(request.request.params.get('actor_id')).toBe('u-1');
+    expect(request.request.params.get('event_type')).toBe('Revocation');
     request.flush(page);
   });
 
@@ -72,7 +103,7 @@ describe('AuditEventsService', () => {
       next_cursor: 'c-2'
     };
 
-    service.list(period).subscribe(result => {
+    service.list(query).subscribe(result => {
       expect(result).toEqual(answer);
       done();
     });
@@ -80,7 +111,7 @@ describe('AuditEventsService', () => {
   });
 
   it('lets the error of the API through, for the section to explain', done => {
-    service.list(period).subscribe({
+    service.list(query).subscribe({
       error: err => {
         expect(err.status).toBe(429);
         expect(err.error.type).toBe('rate_limited');

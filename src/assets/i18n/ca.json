@@ -748,6 +748,11 @@
         "tooOld": "El període no pot començar fa més de 90 dies. Els esdeveniments més antics es demanen a suport."
       }
     },
+    "filters": {
+      "types": "Tipus d'esdeveniment",
+      "allTypes": "Tots els tipus",
+      "typesSelected": "{{count}} tipus"
+    },
     "table": {
       "caption": "Esdeveniments d'auditoria",
       "moment": "Moment",

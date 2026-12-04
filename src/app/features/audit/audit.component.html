@@ -28,6 +28,33 @@
         aria-describedby="audit-period-hint"
         (change)="onDateChange('to', $event)" />
     </div>
+    <div class="audit__field audit__field--types">
+      <span class="audit__label" id="audit-types-label">{{ "audit.filters.types" | translate }}</span>
+      <mat-select
+        id="audit-types"
+        class="audit__select"
+        multiple
+        aria-labelledby="audit-types-label"
+        panelClass="audit-types-panel"
+        [value]="selectedTypes()"
+        [placeholder]="'audit.filters.allTypes' | translate"
+        (selectionChange)="onTypesChange($event.value)">
+        <mat-select-trigger>
+          @if (selectedTypes().length === 1) {
+            {{ eventTypeKey(selectedTypes()[0]) | translate }}
+          } @else {
+            {{ "audit.filters.typesSelected" | translate: { count: selectedTypes().length } }}
+          }
+        </mat-select-trigger>
+        @for (group of categories; track group.category) {
+          <mat-optgroup [label]="categoryKey(group.category) | translate">
+            @for (type of group.types; track type) {
+              <mat-option [value]="type">{{ eventTypeKey(type) | translate }}</mat-option>
+            }
+          </mat-optgroup>
+        }
+      </mat-select>
+    </div>
     <button
       mat-flat-button
       color="primary"

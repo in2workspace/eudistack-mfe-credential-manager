@@ -1,11 +1,12 @@
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Observable, of, Subject, switchMap, throwError, timer } from 'rxjs';
 import { AuthService } from 'src/app/core/services/auth.service';
 import { AuditComponent } from './audit.component';
 import { toDateInputValue } from './helpers/audit-period.helpers';
-import { AuditEvent, AuditEventsPage, AuditPeriod } from './models/audit-event.model';
+import { AuditEvent, AuditEventsPage, AuditQuery } from './models/audit-event.model';
 import { AuditEventsService } from './services/audit-events.service';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -38,7 +39,7 @@ const translations = (language: string) => jest.requireActual<Record<string, unk
 
 describe('AuditComponent', () => {
   let fixture: ComponentFixture<AuditComponent>;
-  let auditEvents: { list: jest.Mock<Observable<AuditEventsPage>, [AuditPeriod, string?]> };
+  let auditEvents: { list: jest.Mock<Observable<AuditEventsPage>, [AuditQuery, string?]> };
   let authService: { login: jest.Mock };
 
   const element = (): HTMLElement => fixture.nativeElement;
@@ -80,6 +81,7 @@ describe('AuditComponent', () => {
     await TestBed.configureTestingModule({
       imports: [AuditComponent, TranslateModule.forRoot()],
       providers: [
+        provideNoopAnimations(),
         { provide: AuditEventsService, useValue: auditEvents },
         { provide: AuthService, useValue: authService }
       ]
@@ -96,9 +98,11 @@ describe('AuditComponent', () => {
       await open();
 
       expect(auditEvents.list).toHaveBeenCalledTimes(1);
-      const [period, cursor] = auditEvents.list.mock.calls[0];
+      const [{ period, actorId, eventTypes }, cursor] = auditEvents.list.mock.calls[0];
       expect(period.to).toEqual(NOW);
       expect(period.from.getTime()).toBe(NOW.getTime() - 30 * DAY_MS);
+      expect(actorId).toBeUndefined();
+      expect(eventTypes).toEqual([]);
       expect(cursor).toBeUndefined();
     });
 
@@ -286,7 +290,7 @@ describe('AuditComponent', () => {
       expect(element().querySelector('#audit-next-btn')).toBeNull();
     });
 
-    it('keeps the period of the listing even if the date fields change afterwards', async () => {
+    it('keeps the query of the listing even if the date fields change afterwards', async () => {
       auditEvents.list
         .mockReturnValueOnce(of(firstPage))
         .mockReturnValueOnce(of(page([event('e-3')])));
@@ -332,7 +336,9 @@ describe('AuditComponent', () => {
     // PRD EUD-331 §5, row by row.
     it.each([
       ['period_archived', 409, 'audit.error.period_archived'],
-      ['BAD_REQUEST', 400, 'audit.error.bad_request'],
+      // A 400 is about the period only with a violation of from or to (AC-11): without one, it is generic.
+      ['BAD_REQUEST', 400, 'audit.error.generic'],
+      ['unknown_event_type', 400, 'audit.error.generic'],
       ['insufficient_permission', 403, 'audit.error.no_access'],
       ['tenant_mismatch', 403, 'audit.error.no_access'],
       ['tenant_not_resolved', 403, 'audit.error.no_access'],
@@ -340,7 +346,7 @@ describe('AuditComponent', () => {
       ['authentication_error', 401, 'audit.error.session_expired'],
       ['service_unavailable', 503, 'audit.error.generic'],
     ])('shows the message of %s (status %s)', async (type, status, key) => {
-      auditEvents.list.mockReturnValue(throwError(() => problem(type, status)));
+      auditEvents.list.mockReturnValue(failsLater(problem(type, status)));
       await open();
 
       expect(text('#audit-error')).toContain(key);
@@ -348,18 +354,29 @@ describe('AuditComponent', () => {
       expect(element().querySelector('#audit-empty')).toBeNull();
     });
 
+    it('explains the period when the API rejects it (AC-11)', async () => {
+      const error = new HttpErrorResponse({
+        status: 400,
+        error: { type: 'BAD_REQUEST', violations: [{ field: 'from', message: 'The period must not exceed 31 days' }] }
+      });
+      auditEvents.list.mockReturnValue(failsLater(error));
+      await open();
+
+      expect(text('#audit-error')).toContain('audit.error.bad_request');
+    });
+
     it('tells how many seconds to wait when it is rate limited (AC-08)', async () => {
       const translate = TestBed.inject(TranslateService);
       translate.setTranslation('en', { audit: { error: { rate_limited: 'Try again in {{seconds}} seconds.' } } });
       translate.use('en');
-      auditEvents.list.mockReturnValue(throwError(() => problem('rate_limited', 429, { 'Retry-After': '42' })));
+      auditEvents.list.mockReturnValue(failsLater(problem('rate_limited', 429, { 'Retry-After': '42' })));
       await open();
 
       expect(text('#audit-error')).toContain('Try again in 42 seconds.');
     });
 
     it('offers to sign in again only when the session has expired', async () => {
-      auditEvents.list.mockReturnValue(throwError(() => problem('invalid_token', 401)));
+      auditEvents.list.mockReturnValue(failsLater(problem('invalid_token', 401)));
       await open();
 
       button('audit-login-btn').click();
@@ -368,7 +385,7 @@ describe('AuditComponent', () => {
     });
 
     it('offers no sign-in for the other errors', async () => {
-      auditEvents.list.mockReturnValue(throwError(() => problem('insufficient_permission', 403)));
+      auditEvents.list.mockReturnValue(failsLater(problem('insufficient_permission', 403)));
       await open();
 
       expect(element().querySelector('#audit-login-btn')).toBeNull();
@@ -376,7 +393,7 @@ describe('AuditComponent', () => {
 
     it('keeps the period chosen, and clears the message on the next query', async () => {
       auditEvents.list
-        .mockReturnValueOnce(throwError(() => problem('period_archived', 409)))
+        .mockReturnValueOnce(failsLater(problem('period_archived', 409)))
         .mockReturnValueOnce(of(page([event('e-9')])));
       await open();
       setDates('2026-11-01', '2026-11-10');
@@ -399,7 +416,7 @@ describe('AuditComponent', () => {
       button('audit-consult-btn').click();
       await settle();
 
-      const [period, cursor] = auditEvents.list.mock.calls[1];
+      const [{ period }, cursor] = auditEvents.list.mock.calls[1];
       expect(period.from).toEqual(new Date(2026, 10, 1));
       expect(period.to).toEqual(new Date(2026, 10, 11));
       expect(cursor).toBeUndefined();
@@ -411,7 +428,7 @@ describe('AuditComponent', () => {
       button('audit-consult-btn').click();
       await settle();
 
-      expect(auditEvents.list.mock.calls[1][0].to).toEqual(NOW);
+      expect(auditEvents.list.mock.calls[1][0].period.to).toEqual(NOW);
     });
 
     it('replaces the events shown with those of the new period', async () => {
@@ -453,6 +470,142 @@ describe('AuditComponent', () => {
       expect(from.max).toBe('2026-11-18');
       expect(from.min).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(new Date(from.min).getTime()).toBeLessThan(new Date('2026-11-18').getTime());
+    });
+  });
+
+  // FR-11, AC-02: one or several types, from a list grouped by category, resolved by the API.
+  describe('the event type filter', () => {
+    const openTypes = async (): Promise<void> => {
+      (element().querySelector('#audit-types .mat-mdc-select-trigger') as HTMLElement).click();
+      await settle();
+    };
+    const options = (): HTMLElement[] => Array.from(document.querySelectorAll<HTMLElement>('mat-option'));
+    const chooseTypes = async (...types: string[]): Promise<void> => {
+      await openTypes();
+      types.forEach(type => options().find(option => option.textContent!.trim() === `audit.eventType.${type}`)!.click());
+      await settle();
+    };
+    const trigger = (): string => text('#audit-types .mat-mdc-select-value').trim();
+
+    beforeEach(open);
+
+    it('offers every type of the catalogue, translated and grouped in its 12 categories in catalogue order', async () => {
+      await openTypes();
+
+      const groups = Array.from(document.querySelectorAll('mat-optgroup .mat-mdc-optgroup-label'))
+        .map(label => label.textContent!.trim());
+      expect(groups).toEqual([
+        'issuance', 'lifecycle', 'issuance_queries', 'status_lists', 'signing', 'configuration', 'authorization',
+        'verification', 'third_party_access', 'infrastructure_access', 'audit', 'issuance_portal'
+      ].map(category => `audit.category.${category}`));
+      expect(options()).toHaveLength(51);
+      expect(options().map(option => option.textContent!.trim())).toContain('audit.eventType.JourneyStarted');
+    });
+
+    it('says that every type is listed while none is chosen', () => {
+      expect(trigger()).toBe('audit.filters.allTypes');
+    });
+
+    it('names the chosen type, or tells how many are chosen', async () => {
+      await chooseTypes('Revocation');
+      expect(trigger()).toBe('audit.eventType.Revocation');
+
+      await chooseTypes('SystemAuthenticated');
+      expect(trigger()).toBe('audit.filters.typesSelected');
+    });
+
+    it('asks nothing until «Consultar», then sends the types in the same request as the period', async () => {
+      await chooseTypes('SystemAuthenticated', 'Revocation');
+      expect(auditEvents.list).toHaveBeenCalledTimes(1);
+
+      button('audit-consult-btn').click();
+      await settle();
+
+      expect(auditEvents.list).toHaveBeenCalledTimes(2);
+      const [query, cursor] = auditEvents.list.mock.calls[1];
+      expect([...query.eventTypes].sort()).toEqual(['Revocation', 'SystemAuthenticated']);
+      // The period of the date fields, from the start of their first day.
+      expect(query.period.from).toEqual(new Date(2026, 9, 19));
+      expect(cursor).toBeUndefined();
+    });
+
+    // AC-13: a new period keeps the filters chosen.
+    it('keeps the types when the period changes', async () => {
+      await chooseTypes('Revocation');
+      button('audit-consult-btn').click();
+      await settle();
+
+      setDates('2026-11-01', '2026-11-10');
+      button('audit-consult-btn').click();
+      await settle();
+
+      const [query] = auditEvents.list.mock.calls[2];
+      expect(query.period.from).toEqual(new Date(2026, 10, 1));
+      expect(query.eventTypes).toEqual(['Revocation']);
+    });
+
+    // AC-06: the cursor belongs to the active query, not to what the controls hold now.
+    it('asks the next page with the types of the listing, even if the filter changed afterwards', async () => {
+      auditEvents.list
+        .mockReturnValueOnce(of(page([event('e-2')], 'cursor-1')))
+        .mockReturnValueOnce(of(page([event('e-3')])));
+      await chooseTypes('Revocation');
+      button('audit-consult-btn').click();
+      await settle();
+
+      await chooseTypes('SystemAuthenticated');
+      button('audit-next-btn').click();
+      await settle();
+
+      const [query, cursor] = auditEvents.list.mock.calls[2];
+      expect(cursor).toBe('cursor-1');
+      expect(query).toBe(auditEvents.list.mock.calls[1][0]);
+      expect(query.eventTypes).toEqual(['Revocation']);
+    });
+  });
+
+  // EC-05: an answer to an earlier query never overwrites the listing of a later one. The buttons are disabled
+  // while a query is on its way (EC-04), so two queries are started here through the component itself.
+  describe('an answer to an earlier query', () => {
+    type Loader = { load(query: AuditQuery): Promise<void> };
+    const loader = (): Loader => fixture.componentInstance as unknown as Loader;
+    const query = (eventTypes: string[]): AuditQuery =>
+      ({ period: { from: new Date(2026, 10, 1), to: new Date(2026, 10, 11) }, eventTypes });
+
+    it('is dropped when it arrives after the answer of the later one', async () => {
+      await open();
+      const earlier = new Subject<AuditEventsPage>();
+      const later = new Subject<AuditEventsPage>();
+      auditEvents.list.mockReturnValueOnce(earlier.asObservable()).mockReturnValueOnce(later.asObservable());
+
+      void loader().load(query(['Revocation']));
+      void loader().load(query(['SystemAuthenticated']));
+      later.next(page([event('later')]));
+      later.complete();
+      await settle();
+      earlier.next(page([event('earlier')], 'cursor-old'));
+      earlier.complete();
+      await settle();
+
+      expect(rows().map(row => row.textContent)).toEqual([expect.stringContaining('i-later')]);
+      expect(element().querySelector('#audit-next-btn')).toBeNull();
+    });
+
+    it('is dropped when it is an error', async () => {
+      await open();
+      // The earlier one fails on the next turn, after the later one has already answered.
+      auditEvents.list
+        .mockReturnValueOnce(failsLater(problem('rate_limited', 429)))
+        .mockReturnValueOnce(of(page([event('later')])));
+
+      void loader().load(query(['Revocation']));
+      void loader().load(query(['SystemAuthenticated']));
+      await settle();
+      await settle();
+
+      expect(rows()).toHaveLength(1);
+      expect(element().querySelector('#audit-error')).toBeNull();
+      expect(button('audit-consult-btn').disabled).toBe(false);
     });
   });
 });
