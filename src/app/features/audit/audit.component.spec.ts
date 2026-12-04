@@ -888,10 +888,61 @@ describe('AuditComponent', () => {
   // EC-05: an answer to an earlier query never overwrites the listing of a later one. The buttons are disabled
   // while a query is on its way (EC-04), so two queries are started here through the component itself.
   describe('an answer to an earlier query', () => {
-    type Loader = { load(query: AuditQuery): Promise<void> };
-    const loader = (): Loader => fixture.componentInstance as unknown as Loader;
+    type Dates = { from: string; to: string };
+    type Loader = { load(query: AuditQuery, dates: Dates): Promise<void>; loadMore(): Promise<void> };
+    const component = (): Loader => fixture.componentInstance as unknown as Loader;
+    const dates: Dates = { from: '2026-11-01', to: '2026-11-10' };
+    const loader = () => ({
+      load: (query: AuditQuery) => component().load(query, dates),
+      loadMore: () => component().loadMore()
+    });
     const query = (eventTypes: string[]): AuditQuery =>
       ({ period: { from: new Date(2026, 10, 1), to: new Date(2026, 10, 11) }, eventTypes });
+    // Called from the test, outside Angular's zone, the failure of `failsLater` is not awaited by `whenStable()`:
+    // wait for the next turn, so that it has arrived before the checks.
+    const afterTheEarlierFails = async (): Promise<void> => {
+      await settle();
+      await new Promise<void>(resolve => setTimeout(resolve));
+      await settle();
+    };
+
+    it('is dropped when it is the next page of the earlier query', async () => {
+      auditEvents.list.mockReturnValueOnce(of(page([event('e-1')], 'cursor-1')));
+      await open();
+      const earlierNextPage = new Subject<AuditEventsPage>();
+      auditEvents.list
+        .mockReturnValueOnce(earlierNextPage.asObservable())
+        .mockReturnValueOnce(of(page([event('later')])));
+
+      void loader().loadMore();
+      void loader().load(query(['SystemAuthenticated']));
+      await settle();
+      earlierNextPage.next(page([event('earlier')], 'cursor-2'));
+      earlierNextPage.complete();
+      await settle();
+
+      expect(auditEvents.list.mock.calls[1][1]).toBe('cursor-1');
+      expect(rows().map(row => row.textContent)).toEqual([expect.stringContaining('i-later')]);
+      expect(element().querySelector('#audit-next-btn')).toBeNull();
+      expect(button('audit-consult-btn').disabled).toBe(false);
+    });
+
+    it('is dropped when the next page of the earlier query fails', async () => {
+      auditEvents.list.mockReturnValueOnce(of(page([event('e-1')], 'cursor-1')));
+      await open();
+      // The next page fails on the next turn, after the later query has already answered.
+      auditEvents.list
+        .mockReturnValueOnce(failsLater(problem('rate_limited', 429)))
+        .mockReturnValueOnce(of(page([event('later')])));
+
+      void loader().loadMore();
+      void loader().load(query(['SystemAuthenticated']));
+      await afterTheEarlierFails();
+
+      expect(rows().map(row => row.textContent)).toEqual([expect.stringContaining('i-later')]);
+      expect(element().querySelector('#audit-error')).toBeNull();
+      expect(button('audit-consult-btn').disabled).toBe(false);
+    });
 
     it('is dropped when it arrives after the answer of the later one', async () => {
       await open();
@@ -921,8 +972,7 @@ describe('AuditComponent', () => {
 
       void loader().load(query(['Revocation']));
       void loader().load(query(['SystemAuthenticated']));
-      await settle();
-      await settle();
+      await afterTheEarlierFails();
 
       expect(rows()).toHaveLength(1);
       expect(element().querySelector('#audit-error')).toBeNull();
