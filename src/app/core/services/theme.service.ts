@@ -103,8 +103,10 @@ export class ThemeService {
     return this.theme$.value;
   }
 
+  /** Domain carried by the tenant's powers: the theme's `tenantDomain`, else the tenant id upper-cased. */
   get tenantDomain(): string {
-    return this.tenantService.tenant().toUpperCase();
+    const domain = this.theme$.value?.tenantDomain?.trim();
+    return domain ? domain : this.tenantService.tenant().toUpperCase();
   }
 
   get knowledgeBaseUrl(): string {

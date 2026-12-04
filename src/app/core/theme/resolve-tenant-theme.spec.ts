@@ -39,6 +39,33 @@ describe('resolveTenantTheme', () => {
     expect(theme.i18n).toEqual({ defaultLang: 'es', available: ['en', 'es'] });
   });
 
+  describe('tenantDomain', () => {
+    it('reads it from the descriptor', () => {
+      expect(resolveTenantTheme({ ...CGCOM_THEME, tenantDomain: 'DOME' }, 'dome-dev2').tenantDomain).toBe('DOME');
+    });
+
+    it('trims it', () => {
+      expect(resolveTenantTheme({ ...CGCOM_THEME, tenantDomain: '  DOME ' }, 'dome-dev2').tenantDomain).toBe('DOME');
+    });
+
+    it('is null when missing', () => {
+      const { tenantDomain: _omitted, ...withoutDomain } = CGCOM_THEME;
+
+      expect(resolveTenantTheme(withoutDomain, 'cgcom').tenantDomain).toBeNull();
+    });
+
+    it.each(['', '   ', 7, null])('is null when blank or not text (%p)', (value) => {
+      expect(resolveTenantTheme({ ...CGCOM_THEME, tenantDomain: value }, 'cgcom').tenantDomain).toBeNull();
+    });
+
+    it('is read even when branding is not an object', () => {
+      const theme = resolveTenantTheme({ tenantDomain: 'DOME', branding: 'x' }, 'dome-dev2');
+
+      expect(theme.tenantDomain).toBe('DOME');
+      expect(theme.branding).toEqual(DEFAULT_THEME.branding);
+    });
+  });
+
   describe('asset paths (EC-01)', () => {
     it.each([
       ['/assets/tenant/logo.png', '/assets/tenants/cgcom/logo.png'],

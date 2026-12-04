@@ -10,6 +10,7 @@ import { Theme } from '../models/theme.model';
  */
 function buildDefaultTheme(): Theme {
   return {
+    tenantDomain: null,
     branding: {
       name: 'EUDIStack',
       primaryColor: '#0F2B5B',

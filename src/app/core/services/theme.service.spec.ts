@@ -197,6 +197,41 @@ describe('ThemeService', () => {
     });
   });
 
+  describe('tenantDomain', () => {
+    it('is the theme value when the theme declares one', async () => {
+      await loadWith({ ...CGCOM_THEME, tenantDomain: 'DOME' });
+
+      expect(service.tenantDomain).toBe('DOME');
+    });
+
+    it('falls back to the tenant id upper-cased before any theme is loaded', () => {
+      tenant = 'dome-dev2';
+
+      expect(service.tenantDomain).toBe('DOME-DEV2');
+    });
+
+    it('falls back to the tenant id upper-cased when the tenant has no theme', async () => {
+      const loading = service.load();
+      http.expectOne(CGCOM_URL).flush('Not found', { status: 404, statusText: 'Not Found' });
+      await loading;
+
+      expect(service.tenantDomain).toBe('CGCOM');
+    });
+
+    it('falls back to the tenant id upper-cased when the theme has no tenantDomain', async () => {
+      const { tenantDomain: _omitted, ...withoutDomain } = CGCOM_THEME;
+      await loadWith(withoutDomain);
+
+      expect(service.tenantDomain).toBe('CGCOM');
+    });
+
+    it('falls back to the tenant id upper-cased when the tenantDomain is blank', async () => {
+      await loadWith({ ...CGCOM_THEME, tenantDomain: '  ' });
+
+      expect(service.tenantDomain).toBe('CGCOM');
+    });
+  });
+
   describe('EUDIStack theme as fallback (AC-05)', () => {
     it('applies it without any request when no tenant was resolved (EC-05)', async () => {
       tenant = '';
