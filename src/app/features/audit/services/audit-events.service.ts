@@ -7,6 +7,9 @@ import { AuditEventsPage, AuditQuery } from '../models/audit-event.model';
 
 export const AUDIT_PAGE_SIZE = 100;
 
+/** Longest `actor_id` the API accepts in a query (`openapi.yaml` of EUD-329, `maxLength: 200`). */
+export const AUDIT_ACTOR_ID_MAX_LENGTH = 200;
+
 /**
  * Reads the audit events of the tenant from the audit API (EUD-293), the only way the section gets them.
  *

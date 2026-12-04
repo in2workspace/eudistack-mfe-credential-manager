@@ -751,7 +751,10 @@
     "filters": {
       "types": "Event types",
       "allTypes": "All types",
-      "typesSelected": "{{count}} types"
+      "typesSelected": "{{count}} types",
+      "actor": "Actor",
+      "actorHint": "Exact identifier",
+      "byActor": "Filter by this actor"
     },
     "table": {
       "caption": "Audit events",

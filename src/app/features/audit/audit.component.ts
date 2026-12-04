@@ -1,5 +1,6 @@
 import { Component, computed, ElementRef, inject, OnInit, signal, viewChild } from '@angular/core';
-import { MatButton } from '@angular/material/button';
+import { MatButton, MatIconButton } from '@angular/material/button';
+import { MatIcon } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslatePipe } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
@@ -15,8 +16,8 @@ import {
   AUDIT_MAX_PERIOD_DAYS, defaultAuditPeriod, oldestAuditDateValue, periodFromDates, toDateInputValue,
   validateAuditPeriod
 } from './helpers/audit-period.helpers';
-import { AuditEvent, AuditQuery } from './models/audit-event.model';
-import { AuditEventsService } from './services/audit-events.service';
+import { AuditActor, AuditEvent, AuditQuery } from './models/audit-event.model';
+import { AUDIT_ACTOR_ID_MAX_LENGTH, AuditEventsService } from './services/audit-events.service';
 
 /**
  * Query of the tenant's audit (PRD EUD-331 0.3, design 1.0): the events of the last 30 days, newest first,
@@ -27,7 +28,9 @@ import { AuditEventsService } from './services/audit-events.service';
  */
 @Component({
   selector: 'app-audit',
-  imports: [LocalizedDatePipe, MatButton, MatSelectModule, SkeletonLoaderComponent, TranslatePipe],
+  imports: [
+    LocalizedDatePipe, MatButton, MatIcon, MatIconButton, MatSelectModule, SkeletonLoaderComponent, TranslatePipe
+  ],
   templateUrl: './audit.component.html',
   styleUrl: './audit.component.scss'
 })
@@ -36,6 +39,8 @@ export class AuditComponent implements OnInit {
   protected readonly toDate = signal('');
   /** Event types chosen in the filter; applied with «Consultar» (design AD-3). */
   protected readonly selectedTypes = signal<string[]>([]);
+  /** Actor identifier as typed; applied with «Consultar», trimmed (design AD-4). */
+  protected readonly actorInput = signal('');
   /**
    * The query of the listing on screen. The API's cursor belongs to it, so every next page is asked with this
    * very query and not with what the controls hold now (design AD-3).
@@ -49,6 +54,7 @@ export class AuditComponent implements OnInit {
   protected readonly searched = signal(false);
 
   protected readonly maxPeriodDays = AUDIT_MAX_PERIOD_DAYS;
+  protected readonly actorIdMaxLength = AUDIT_ACTOR_ID_MAX_LENGTH;
   protected readonly todayValue = toDateInputValue(new Date());
   protected readonly oldestValue = oldestAuditDateValue(new Date());
   protected readonly periodError = computed(() => {
@@ -76,11 +82,18 @@ export class AuditComponent implements OnInit {
    */
   private lastRequest = 0;
 
+  /**
+   * The date fields that gave the period of the active query. A query launched from the listing puts them back:
+   * the period of the API cannot be turned into the fields without losing a day (it ends at the next midnight).
+   */
+  private activeDates = { from: '', to: '' };
+
   public ngOnInit(): void {
     const period = defaultAuditPeriod(new Date());
-    this.fromDate.set(toDateInputValue(period.from));
-    this.toDate.set(toDateInputValue(period.to));
-    void this.load({ period, eventTypes: [] });
+    const dates = { from: toDateInputValue(period.from), to: toDateInputValue(period.to) };
+    this.fromDate.set(dates.from);
+    this.toDate.set(dates.to);
+    void this.load({ period, eventTypes: [] }, dates);
   }
 
   protected onDateChange(field: 'from' | 'to', event: Event): void {
@@ -92,6 +105,10 @@ export class AuditComponent implements OnInit {
     this.selectedTypes.set(types);
   }
 
+  protected onActorInput(event: Event): void {
+    this.actorInput.set((event.target as HTMLInputElement).value);
+  }
+
   /** Period and filters of the controls, together, in one request (design AD-3). */
   protected consult(): void {
     const now = new Date();
@@ -99,7 +116,28 @@ export class AuditComponent implements OnInit {
     if (!period || validateAuditPeriod(period, now) || this.loading()) {
       return;
     }
-    void this.load({ period, eventTypes: [...this.selectedTypes()] });
+    const actorId = this.actorInput().trim() || undefined;
+    void this.load({ period, actorId, eventTypes: [...this.selectedTypes()] }, { from: this.fromDate(), to: this.toDate() });
+  }
+
+  /**
+   * An identifier longer than the API accepts in `actor_id` could only be rejected: the row offers no filter
+   * (EC-01). The API does not limit `actor.id` when the event is written.
+   */
+  protected canFilterByActor(actor: AuditActor): boolean {
+    return !!actor.id && actor.id.length <= AUDIT_ACTOR_ID_MAX_LENGTH;
+  }
+
+  /**
+   * «Filtrar por este actor»: the active query with this actor, at once (design AD-3, AD-4). Always `actor.id`,
+   * even when the cell shows the name.
+   */
+  protected filterByActor(actor: AuditActor): void {
+    const query = this.activeQuery();
+    if (!query || this.loading() || !this.canFilterByActor(actor)) {
+      return;
+    }
+    this.relaunch({ ...query, actorId: actor.id });
   }
 
   protected changePeriod(): void {
@@ -135,9 +173,22 @@ export class AuditComponent implements OnInit {
     }
   }
 
+  /**
+   * A query launched from the listing, not from the controls: it keeps the period of the active query, whatever
+   * the date fields hold now (even an invalid period), and puts every control back to that query (EC-07).
+   */
+  private relaunch(query: AuditQuery): void {
+    this.fromDate.set(this.activeDates.from);
+    this.toDate.set(this.activeDates.to);
+    this.actorInput.set(query.actorId ?? '');
+    this.selectedTypes.set([...query.eventTypes]);
+    void this.load(query, this.activeDates);
+  }
+
   /** First page of a query, which becomes the active one. */
-  private async load(query: AuditQuery): Promise<void> {
+  private async load(query: AuditQuery, dates: { from: string; to: string }): Promise<void> {
     this.activeQuery.set(query);
+    this.activeDates = dates;
     const request = this.startRequest();
     try {
       const page = await firstValueFrom(this.auditEvents.list(query));

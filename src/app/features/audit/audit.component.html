@@ -55,6 +55,18 @@
         }
       </mat-select>
     </div>
+    <div class="audit__field audit__field--actor">
+      <label for="audit-actor">{{ "audit.filters.actor" | translate }}</label>
+      <input
+        id="audit-actor"
+        type="text"
+        autocomplete="off"
+        spellcheck="false"
+        [attr.maxlength]="actorIdMaxLength"
+        [placeholder]="'audit.filters.actorHint' | translate"
+        [value]="actorInput()"
+        (input)="onActorInput($event)" />
+    </div>
     <button
       mat-flat-button
       color="primary"
@@ -125,10 +137,26 @@
                 }
               </td>
               <td>
-                {{ actorLabel(event.actor) }}
-                @if (actorKind) {
-                  <span class="audit__sub">{{ actorKind | translate }}</span>
-                }
+                <div class="audit__actor">
+                  <div>
+                    {{ actorLabel(event.actor) }}
+                    @if (actorKind) {
+                      <span class="audit__sub">{{ actorKind | translate }}</span>
+                    }
+                  </div>
+                  @if (canFilterByActor(event.actor)) {
+                    <button
+                      mat-icon-button
+                      type="button"
+                      class="audit__filter-actor"
+                      [attr.aria-label]="'audit.filters.byActor' | translate"
+                      [attr.title]="'audit.filters.byActor' | translate"
+                      [disabled]="loading()"
+                      (click)="filterByActor(event.actor)">
+                      <mat-icon aria-hidden="true" fontIcon="filter_alt"></mat-icon>
+                    </button>
+                  }
+                </div>
               </td>
               <td>
                 @if (object.kindKey) {

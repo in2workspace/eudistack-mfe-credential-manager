@@ -81,7 +81,10 @@
     "filters": {
       "types": "Tapahtumatyypit",
       "allTypes": "Kaikki tyypit",
-      "typesSelected": "{{count}} tyyppiä"
+      "typesSelected": "{{count}} tyyppiä",
+      "actor": "Toimija",
+      "actorHint": "Tarkka tunniste",
+      "byActor": "Suodata tämän toimijan mukaan"
     },
     "table": {
       "caption": "Auditointitapahtumat",
