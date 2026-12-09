@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [3.14.0] - 2026-12-04
+## [3.14.0] - 2026-12-09
 
 ### Added
 - **Power domain per tenant**: the portal reads the top-level `tenantDomain` of the tenant's `theme.json` and uses it as the domain of the powers it issues and checks (`Onboarding · Execute` admin access, audit access), so `dome-dev2` issues powers with domain `DOME` and accepts DOME users as administrators. Without `tenantDomain` the tenant id upper-cased is used, as before. A `tenantDomain` equal to the platform domain `EUDISTACK` is ignored: `sandbox` and `platform` are links to the EUDIStack theme in platform-assets and keep `SANDBOX`/`PLATFORM`.
