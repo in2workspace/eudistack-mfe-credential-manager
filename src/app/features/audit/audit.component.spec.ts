@@ -709,6 +709,26 @@ describe('AuditComponent', () => {
       expect(options()).toEqual(['audit.eventType.IssuanceCompleted', 'audit.eventType.Revocation']);
     });
 
+    // prd AC-13, ac AC-05: with an actor and types active, a new period keeps the same actor_id and the types.
+    it('keeps the actor and the types when the period changes', async () => {
+      auditEvents.list.mockReturnValue(of(page(loaded)));
+      await open();
+      await chooseTypes('Revocation');
+      typeActor('u-1');
+      button('audit-consult-btn').click();
+      await settle();
+
+      setDates('2026-11-01', '2026-11-10');
+      button('audit-consult-btn').click();
+      await settle();
+
+      const [query] = auditEvents.list.mock.calls[2];
+      expect(query).toEqual({ period: query.period, actorId: 'u-1' });
+      expect(query.period.from).toEqual(new Date(2026, 10, 1));
+      expect(chosenCount()).toBe('1');
+      expect(shownTypes()).toEqual(['audit.eventType.Revocation', 'audit.eventType.Revocation']);
+    });
+
     it('says that nothing loaded is of the chosen types while the API has more pages', async () => {
       auditEvents.list.mockReturnValue(of(page([event('e-1', { event_type: 'IssuanceCompleted' })], 'cursor-1')));
       await open();
