@@ -16,7 +16,7 @@ describe('AuditEventsService', () => {
     from: new Date('2026-10-19T10:00:00.000Z'),
     to: new Date('2026-11-18T10:00:00.000Z')
   };
-  const query: AuditQuery = { period, eventTypes: [] };
+  const query: AuditQuery = { period };
   const page: AuditEventsPage = { events: [], next_cursor: null };
 
   beforeEach(() => {
@@ -73,24 +73,24 @@ describe('AuditEventsService', () => {
     request.flush(page);
   });
 
-  // The filters are resolved by the API (FR-10, FR-11): one request with the period, the actor and the types.
-  it('sends the actor and the event types, comma separated, for the API to filter', () => {
-    service.list({ period, actorId: 'did:key:z6Mk-1', eventTypes: ['SystemAuthenticated', 'Revocation'] }).subscribe();
+  // The actor is resolved by the API (FR-10), in one request with the period. The event types are filtered in the
+  // browser, over the events loaded (Tech Lead, 2026-12-09): never sent.
+  it('sends the actor for the API to filter, and no event type', () => {
+    service.list({ period, actorId: 'did:key:z6Mk-1' }).subscribe();
 
     const request = http.expectOne(req => req.url === EVENTS_URL);
     expect(request.request.params.get('actor_id')).toBe('did:key:z6Mk-1');
-    expect(request.request.params.get('event_type')).toBe('SystemAuthenticated,Revocation');
+    expect(request.request.params.has('event_type')).toBe(false);
     expect(request.request.params.get('from')).toBe('2026-10-19T10:00:00.000Z');
     request.flush(page);
   });
 
-  it('sends the same filters with the cursor of a next page', () => {
-    service.list({ period, actorId: 'u-1', eventTypes: ['Revocation'] }, 'c-1').subscribe();
+  it('sends the same actor with the cursor of a next page', () => {
+    service.list({ period, actorId: 'u-1' }, 'c-1').subscribe();
 
     const request = http.expectOne(req => req.url === EVENTS_URL);
     expect(request.request.params.get('cursor')).toBe('c-1');
     expect(request.request.params.get('actor_id')).toBe('u-1');
-    expect(request.request.params.get('event_type')).toBe('Revocation');
     request.flush(page);
   });
 

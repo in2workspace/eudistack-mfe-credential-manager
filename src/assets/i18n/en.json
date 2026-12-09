@@ -740,6 +740,7 @@
     "resultsCount": "{{count}} events",
     "resultsCountMore": "{{count}}+ events",
     "emptyFiltered": "There are no events that match the filters in this period.",
+    "emptyInLoaded": "No events of those types in what is loaded. Press “Show more results” to keep looking.",
     "clearFilters": "Clear filters",
     "footer": "Your queries are recorded.",
     "period": {
@@ -754,8 +755,7 @@
     },
     "filters": {
       "types": "Event types",
-      "allTypes": "All types",
-      "typesSelected": "{{count}} types",
+      "searchTypes": "Search event type",
       "actor": "Actor",
       "actorHint": "Exact identifier",
       "byActor": "Filter by this actor"
@@ -801,20 +801,6 @@
       "external-system": "External system",
       "audit-event": "Audit event",
       "audit-archive": "Audit archive"
-    },
-    "category": {
-      "issuance": "Issuance",
-      "lifecycle": "Lifecycle",
-      "issuance_queries": "Issuance queries",
-      "status_lists": "Status lists",
-      "signing": "Signing",
-      "configuration": "Configuration",
-      "authorization": "Authorization",
-      "verification": "Verification and authentication",
-      "third_party_access": "Third-party access",
-      "infrastructure_access": "Infrastructure access",
-      "audit": "Audit",
-      "issuance_portal": "Issuance portal"
     },
     "eventType": {
       "IssuanceRequested": "Issuance requested",

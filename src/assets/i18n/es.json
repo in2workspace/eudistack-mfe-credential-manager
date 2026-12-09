@@ -740,6 +740,7 @@
     "resultsCount": "{{count}} eventos",
     "resultsCountMore": "{{count}}+ eventos",
     "emptyFiltered": "No hay eventos que cumplan los filtros en este periodo.",
+    "emptyInLoaded": "No hay eventos de esos tipos en lo cargado. Pulsa «Mostrar más resultados» para seguir buscando.",
     "clearFilters": "Quitar filtros",
     "footer": "Tus consultas quedan registradas.",
     "period": {
@@ -754,8 +755,7 @@
     },
     "filters": {
       "types": "Tipos de evento",
-      "allTypes": "Todos los tipos",
-      "typesSelected": "{{count}} tipos",
+      "searchTypes": "Buscar tipo de evento",
       "actor": "Actor",
       "actorHint": "Identificador exacto",
       "byActor": "Filtrar por este actor"
@@ -801,20 +801,6 @@
       "external-system": "Sistema externo",
       "audit-event": "Evento de auditoría",
       "audit-archive": "Archivo de auditoría"
-    },
-    "category": {
-      "issuance": "Emisión",
-      "lifecycle": "Ciclo de vida",
-      "issuance_queries": "Consultas de emisiones",
-      "status_lists": "Listas de estado",
-      "signing": "Firma",
-      "configuration": "Configuración",
-      "authorization": "Autorización",
-      "verification": "Verificación y autenticación",
-      "third_party_access": "Acceso a terceros",
-      "infrastructure_access": "Acceso a la infraestructura",
-      "audit": "Auditoría",
-      "issuance_portal": "Portal de emisión"
     },
     "eventType": {
       "IssuanceRequested": "Emisión solicitada",

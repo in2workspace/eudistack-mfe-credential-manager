@@ -1,9 +1,10 @@
 /**
  * Categories, event types, results and reasons of the audit event catalogue 2.5.0 (`catalogo-eventos.yaml`
- * of EUD-329), copied by hand with each catalogue version (design EUD-331 AD-1, AD-2).
- * Each one has a translation under `audit.category.*`, `audit.eventType.*`, `audit.result.*` and
- * `audit.reason.*`, so the section never shows a catalogue code; `audit-translations.spec.ts` keeps the
- * constants and the language files in step, but cannot tell that a type of the catalogue is missing here.
+ * of EUD-329), copied by hand with each catalogue version (design EUD-331 AD-1, AD-2). The categories only mirror
+ * the catalogue: the section does not show them. Types, results and reasons have a translation under
+ * `audit.eventType.*`, `audit.result.*` and `audit.reason.*`, so the section never shows a catalogue code;
+ * `audit-translations.spec.ts` keeps the constants and the language files in step, but cannot tell that a type of
+ * the catalogue is missing here.
  */
 export const AUDIT_EVENT_CATEGORIES = [
   {
@@ -72,12 +73,8 @@ export const AUDIT_EVENT_CATEGORIES = [
   }
 ] as const satisfies readonly { category: string; types: readonly string[] }[];
 
-export type AuditEventCategory = (typeof AUDIT_EVENT_CATEGORIES)[number]['category'];
-
 /** Every event type of the catalogue, in catalogue order. */
 export const AUDIT_EVENT_TYPES: readonly string[] = AUDIT_EVENT_CATEGORIES.flatMap(({ types }) => types);
-
-export const AUDIT_CATEGORIES: readonly AuditEventCategory[] = AUDIT_EVENT_CATEGORIES.map(({ category }) => category);
 
 export const AUDIT_RESULTS = [
   'Success',

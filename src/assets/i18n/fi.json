@@ -59,6 +59,14 @@
       "generic": "Todistuksen mitätöinti ei onnistunut. Mitään ei muutettu."
     }
   },
+  "filters": {
+    "selectAnOption": "Valitse vaihtoehto",
+    "clearFilter": "Tyhjennä suodatin: {{filter}}",
+    "labelWithCount": "{{filter}}, {{count}} valittu",
+    "close": "Sulje",
+    "confirm": "Vahvista",
+    "noOptions": "Ei vaihtoehtoja"
+  },
   "audit": {
     "title": "Auditointi",
     "description": "Vastuualueesi auditointitapahtumat uusimmasta vanhimpaan.",
@@ -70,6 +78,7 @@
     "resultsCount": "{{count}} tapahtumaa",
     "resultsCountMore": "{{count}}+ tapahtumaa",
     "emptyFiltered": "Tällä ajanjaksolla ei ole suodattimia vastaavia tapahtumia.",
+    "emptyInLoaded": "Ladatuissa tapahtumissa ei ole näitä tyyppejä. Jatka hakua valitsemalla ”Näytä lisää tuloksia”.",
     "clearFilters": "Poista suodattimet",
     "footer": "Hakusi kirjataan.",
     "period": {
@@ -84,8 +93,7 @@
     },
     "filters": {
       "types": "Tapahtumatyypit",
-      "allTypes": "Kaikki tyypit",
-      "typesSelected": "{{count}} tyyppiä",
+      "searchTypes": "Hae tapahtumatyyppiä",
       "actor": "Toimija",
       "actorHint": "Tarkka tunniste",
       "byActor": "Suodata tämän toimijan mukaan"
@@ -131,20 +139,6 @@
       "external-system": "Ulkoinen järjestelmä",
       "audit-event": "Auditointitapahtuma",
       "audit-archive": "Auditointiarkisto"
-    },
-    "category": {
-      "issuance": "Myöntäminen",
-      "lifecycle": "Elinkaari",
-      "issuance_queries": "Myöntämisten haut",
-      "status_lists": "Tilaluettelot",
-      "signing": "Allekirjoitus",
-      "configuration": "Määritykset",
-      "authorization": "Valtuutus",
-      "verification": "Varmennus ja tunnistautuminen",
-      "third_party_access": "Kolmansien osapuolten käyttö",
-      "infrastructure_access": "Infrastruktuurin käyttö",
-      "audit": "Auditointi",
-      "issuance_portal": "Myöntämisportaali"
     },
     "eventType": {
       "IssuanceRequested": "Myöntämistä pyydetty",

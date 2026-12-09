@@ -1,5 +1,5 @@
 import {
-  AUDIT_EVENT_TYPES, AUDIT_REASONS, AUDIT_RESULTS, AuditEventCategory
+  AUDIT_EVENT_TYPES, AUDIT_REASONS, AUDIT_RESULTS
 } from '../constants/audit-catalogue.constants';
 import { AuditActor } from '../models/audit-event.model';
 
@@ -18,9 +18,6 @@ const RESOURCE_KINDS = new Set([
  */
 export const eventTypeKey = (type: string): string =>
   EVENT_TYPES.has(type) ? `audit.eventType.${type}` : 'audit.eventType.unknown';
-
-/** i18n key of a category of the catalogue, which groups the event types of the type filter. */
-export const categoryKey = (category: AuditEventCategory): string => `audit.category.${category}`;
 
 export const resultKey = (result: string): string =>
   RESULTS.has(result) ? `audit.result.${result}` : 'audit.result.unknown';

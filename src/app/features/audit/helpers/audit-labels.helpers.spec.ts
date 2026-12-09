@@ -1,8 +1,8 @@
 import {
-  AUDIT_CATEGORIES, AUDIT_EVENT_CATEGORIES, AUDIT_EVENT_TYPES, AUDIT_REASONS, AUDIT_RESULTS
+  AUDIT_EVENT_CATEGORIES, AUDIT_EVENT_TYPES, AUDIT_REASONS, AUDIT_RESULTS
 } from '../constants/audit-catalogue.constants';
 import {
-  actorKindKey, actorLabel, categoryKey, eventTypeKey, reasonKey, resourceLabel, resultKey
+  actorKindKey, actorLabel, eventTypeKey, reasonKey, resourceLabel, resultKey
 } from './audit-labels.helpers';
 
 describe('audit label helpers', () => {
@@ -10,7 +10,7 @@ describe('audit label helpers', () => {
   // Catalogue 2.5.0 (design EUD-331 AD-1, AD-2): 12 categories in catalogue order, every type in one of them.
   describe('catalogue 2.5.0', () => {
     it('has the 12 categories of the catalogue, in its order', () => {
-      expect(AUDIT_CATEGORIES).toEqual([
+      expect(AUDIT_EVENT_CATEGORIES.map(({ category }) => category)).toEqual([
         'issuance', 'lifecycle', 'issuance_queries', 'status_lists', 'signing', 'configuration', 'authorization',
         'verification', 'third_party_access', 'infrastructure_access', 'audit', 'issuance_portal'
       ]);
@@ -28,10 +28,6 @@ describe('audit label helpers', () => {
       expect(eventTypeKey('EmailVerificationCodeChecked')).toBe('audit.eventType.EmailVerificationCodeChecked');
       expect(reasonKey('TooManyAttempts')).toBe('audit.reason.TooManyAttempts');
       expect(AUDIT_REASONS).toHaveLength(122);
-    });
-
-    it.each(AUDIT_CATEGORIES)('keys the category %s under audit.category', category => {
-      expect(categoryKey(category)).toBe(`audit.category.${category}`);
     });
   });
 

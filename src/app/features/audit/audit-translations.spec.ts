@@ -1,4 +1,4 @@
-import { AUDIT_CATEGORIES, AUDIT_EVENT_TYPES, AUDIT_REASONS, AUDIT_RESULTS } from './constants/audit-catalogue.constants';
+import { AUDIT_EVENT_TYPES, AUDIT_REASONS, AUDIT_RESULTS } from './constants/audit-catalogue.constants';
 
 type Dictionary = { [key: string]: string | Dictionary };
 
@@ -17,14 +17,10 @@ const isCompound = (code: string): boolean => /[a-z][A-Z]/.test(code);
 // The languages of the portal (design EUD-331 AD-6): the whole section is in each of them.
 const LANGUAGES = ['es', 'en', 'ca', 'fi'];
 
-// FR-07: the section shows catalogue categories, types, results and reasons by their translated name, and never by
+// FR-07: the section shows catalogue types, results and reasons by their translated name, and never by
 // the catalogue code. These specs keep the catalogue constants and the files in step.
 describe.each(LANGUAGES)('audit translations (%s)', language => {
   const texts = flatten(load(language));
-
-  it.each(AUDIT_CATEGORIES)('translates the category %s', category => {
-    expect(texts[`audit.category.${category}`]).toBeTruthy();
-  });
 
   it.each(AUDIT_EVENT_TYPES)('translates the event type %s', type => {
     const text = texts[`audit.eventType.${type}`];
@@ -66,6 +62,21 @@ describe.each(LANGUAGES)('audit translations (%s)', language => {
       'audit.error.session_expired',
       'audit.error.rate_limited',
       'audit.error.generic',
+    ].forEach(key => expect(texts[key]).toBeTruthy());
+  });
+
+  // The type filter is the dropdown of the organization filter of the credential list, so its own texts too.
+  it('has the texts of the type filter, its dropdown and its empty state', () => {
+    [
+      'audit.filters.types',
+      'audit.filters.searchTypes',
+      'audit.emptyInLoaded',
+      'filters.selectAnOption',
+      'filters.clearFilter',
+      'filters.labelWithCount',
+      'filters.close',
+      'filters.confirm',
+      'filters.noOptions',
     ].forEach(key => expect(texts[key]).toBeTruthy());
   });
 

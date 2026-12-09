@@ -2,7 +2,7 @@
   <header class="audit__header">
     <div class="audit__heading">
       <h1 id="audit-title">{{ "audit.title" | translate }}</h1>
-      <a mat-stroked-button routerLink="/home" id="audit-home">{{ "audit.denied.home" | translate }}</a>
+      <a mat-stroked-button [routerLink]="homeRoute" id="audit-home">{{ "audit.denied.home" | translate }}</a>
     </div>
     <p class="audit__description">{{ "audit.description" | translate }}</p>
   </header>
@@ -30,33 +30,6 @@
         [max]="todayValue"
         aria-describedby="audit-period-hint"
         (change)="onDateChange('to', $event)" />
-    </div>
-    <div class="audit__field audit__field--types">
-      <span class="audit__label" id="audit-types-label">{{ "audit.filters.types" | translate }}</span>
-      <mat-select
-        id="audit-types"
-        class="audit__select"
-        multiple
-        aria-labelledby="audit-types-label"
-        panelClass="audit-types-panel"
-        [value]="selectedTypes()"
-        [placeholder]="'audit.filters.allTypes' | translate"
-        (selectionChange)="onTypesChange($event.value)">
-        <mat-select-trigger>
-          @if (selectedTypes().length === 1) {
-            {{ eventTypeKey(selectedTypes()[0]) | translate }}
-          } @else {
-            {{ "audit.filters.typesSelected" | translate: { count: selectedTypes().length } }}
-          }
-        </mat-select-trigger>
-        @for (group of categories; track group.category) {
-          <mat-optgroup [label]="categoryKey(group.category) | translate">
-            @for (type of group.types; track type) {
-              <mat-option [value]="type">{{ eventTypeKey(type) | translate }}</mat-option>
-            }
-          </mat-optgroup>
-        }
-      </mat-select>
     </div>
     <div class="audit__field audit__field--actor">
       <label for="audit-actor">{{ "audit.filters.actor" | translate }}</label>
@@ -107,9 +80,23 @@
       }
     </div>
   } @else if (events().length > 0) {
-    <p class="audit__count" id="audit-count" aria-live="polite">
-      {{ (nextCursor() ? "audit.resultsCountMore" : "audit.resultsCount") | translate: { count: events().length } }}
-    </p>
+    <!-- The type filter works over the events loaded, like the organization filter of the credential list -->
+    <div class="audit__toolbar">
+      <app-filter-dropdown
+        id="audit-types"
+        [label]="'audit.filters.types'"
+        [options]="typeOptions()"
+        [selected]="selectedTypes()"
+        [searchable]="true"
+        [searchPlaceholder]="'audit.filters.searchTypes'"
+        [showFooter]="true"
+        (selectionChange)="onTypesChange($event)">
+      </app-filter-dropdown>
+      <p class="audit__count" id="audit-count" aria-live="polite">
+        {{ (nextCursor() ? "audit.resultsCountMore" : "audit.resultsCount") | translate: { count: rows().length } }}
+      </p>
+    </div>
+    @if (rows().length > 0) {
     <div class="audit__table-wrap">
       <table class="audit__table" id="audit-table">
         <caption class="audit__sr-only">{{ "audit.table.caption" | translate }}</caption>
@@ -124,7 +111,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (event of events(); track event.event_id) {
+          @for (event of rows(); track event.event_id) {
             @let object = resourceLabel(event.resource);
             @let actorKind = actorKindKey(event.actor.kind);
             <tr>
@@ -178,6 +165,13 @@
         </tbody>
       </table>
     </div>
+    } @else if (emptyInLoaded()) {
+      <div class="audit__state" id="audit-empty-in-loaded" aria-live="polite">
+        <p>{{ "audit.emptyInLoaded" | translate }}</p>
+      </div>
+    } @else {
+      <ng-container *ngTemplateOutlet="emptyFiltered" />
+    }
 
     @if (nextCursor()) {
       <button
@@ -192,17 +186,7 @@
     }
   } @else if (searched() && !error()) {
     @if (filtered()) {
-      <div class="audit__state" id="audit-empty-filtered">
-        <p>{{ "audit.emptyFiltered" | translate }}</p>
-        <button
-          mat-stroked-button
-          type="button"
-          id="audit-clear-filters-btn"
-          [disabled]="loading()"
-          (click)="clearFilters()">
-          {{ "audit.clearFilters" | translate }}
-        </button>
-      </div>
+      <ng-container *ngTemplateOutlet="emptyFiltered" />
     } @else {
       <div class="audit__state" id="audit-empty">
         <p>{{ "audit.empty" | translate }}</p>
@@ -212,6 +196,20 @@
       </div>
     }
   }
+
+  <ng-template #emptyFiltered>
+    <div class="audit__state" id="audit-empty-filtered">
+      <p>{{ "audit.emptyFiltered" | translate }}</p>
+      <button
+        mat-stroked-button
+        type="button"
+        id="audit-clear-filters-btn"
+        [disabled]="loading()"
+        (click)="clearFilters()">
+        {{ "audit.clearFilters" | translate }}
+      </button>
+    </div>
+  </ng-template>
 
   <p class="audit__footer" id="audit-footer">{{ "audit.footer" | translate }}</p>
 </section>

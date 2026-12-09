@@ -740,6 +740,7 @@
     "resultsCount": "{{count}} esdeveniments",
     "resultsCountMore": "{{count}}+ esdeveniments",
     "emptyFiltered": "No hi ha esdeveniments que compleixin els filtres en aquest període.",
+    "emptyInLoaded": "No hi ha esdeveniments d'aquests tipus en el que s'ha carregat. Prem «Mostra més resultats» per continuar cercant.",
     "clearFilters": "Treure els filtres",
     "footer": "Les teves consultes queden registrades.",
     "period": {
@@ -754,8 +755,7 @@
     },
     "filters": {
       "types": "Tipus d'esdeveniment",
-      "allTypes": "Tots els tipus",
-      "typesSelected": "{{count}} tipus",
+      "searchTypes": "Cerca un tipus d'esdeveniment",
       "actor": "Actor",
       "actorHint": "Identificador exacte",
       "byActor": "Filtrar per aquest actor"
@@ -801,20 +801,6 @@
       "external-system": "Sistema extern",
       "audit-event": "Esdeveniment d'auditoria",
       "audit-archive": "Arxiu d'auditoria"
-    },
-    "category": {
-      "issuance": "Emissió",
-      "lifecycle": "Cicle de vida",
-      "issuance_queries": "Consultes d'emissions",
-      "status_lists": "Llistes d'estat",
-      "signing": "Signatura",
-      "configuration": "Configuració",
-      "authorization": "Autorització",
-      "verification": "Verificació i autenticació",
-      "third_party_access": "Accés a tercers",
-      "infrastructure_access": "Accés a la infraestructura",
-      "audit": "Auditoria",
-      "issuance_portal": "Portal d'emissió"
     },
     "eventType": {
       "IssuanceRequested": "Emissió sol·licitada",

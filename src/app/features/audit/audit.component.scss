@@ -20,8 +20,17 @@
     gap: 1rem;
   }
 
-  &__count {
+  // Type filter and count, over the events loaded.
+  &__toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem;
     margin: 1.5rem 0 0.5rem;
+  }
+
+  &__count {
+    margin: 0;
     font-size: 0.875rem;
     color: var(--text-secondary, #6B7280);
   }
@@ -53,7 +62,6 @@
     }
   }
 
-  &__field--types,
   &__field--actor {
     min-width: 16rem;
   }
@@ -63,18 +71,6 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.25rem;
-  }
-
-  // Same box as the date fields: the select has no mat-form-field around it.
-  &__select {
-    display: flex;
-    align-items: center;
-    min-height: 40px;
-    box-sizing: border-box;
-    padding: 0 0.5rem;
-    border: 1px solid var(--border-default, #D1D5DB);
-    border-radius: 4px;
-    font: inherit;
   }
 
   &__hint {
