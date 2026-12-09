@@ -1,6 +1,4 @@
-import {
-  AUDIT_EVENT_TYPES, AUDIT_REASONS, AUDIT_RESULTS
-} from '../constants/audit-catalogue.constants';
+import { AUDIT_EVENT_TYPES, AUDIT_REASONS, AUDIT_RESULTS } from '../constants/audit-catalogue.constants';
 import { AuditActor } from '../models/audit-event.model';
 
 const EVENT_TYPES = new Set<string>(AUDIT_EVENT_TYPES);
