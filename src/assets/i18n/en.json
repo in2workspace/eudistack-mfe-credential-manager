@@ -258,6 +258,9 @@
     "action": "Action",
     "search": "Search by",
     "searchLabelSubject": "subject",
+    "identifierTypes": {
+      "organization_identifier": "organization ID"
+    },
     "searchPlaceholderSubject": "Joe Doe",
     "statusLabel": {
       "DRAFT": "Draft",
@@ -715,6 +718,8 @@
     "custom": "Custom"
   },
   "filters": {
+    "all": "All",
+    "allCredentialTypes": "All types",
     "selectAnOption": "Select an option",
     "clearAll": "Clear all",
     "clearFilter": "Clear filter: {{filter}}",
@@ -740,7 +745,6 @@
     "resultsCount": "{{count}} events",
     "resultsCountMore": "{{count}}+ events",
     "emptyFiltered": "There are no events that match the filters in this period.",
-    "emptyInLoaded": "No events of those types in what is loaded. Press “Show more results” to keep looking.",
     "clearFilters": "Clear filters",
     "footer": "Your queries are recorded.",
     "period": {

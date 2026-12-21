@@ -60,6 +60,8 @@
     }
   },
   "filters": {
+    "all": "Kaikki",
+    "allCredentialTypes": "Kaikki tyypit",
     "selectAnOption": "Valitse vaihtoehto",
     "clearFilter": "Tyhjennä suodatin: {{filter}}",
     "labelWithCount": "{{filter}}, {{count}} valittu",
@@ -78,7 +80,6 @@
     "resultsCount": "{{count}} tapahtumaa",
     "resultsCountMore": "{{count}}+ tapahtumaa",
     "emptyFiltered": "Tällä ajanjaksolla ei ole suodattimia vastaavia tapahtumia.",
-    "emptyInLoaded": "Ladatuissa tapahtumissa ei ole näitä tyyppejä. Jatka hakua valitsemalla ”Näytä lisää tuloksia”.",
     "clearFilters": "Poista suodattimet",
     "footer": "Hakusi kirjataan.",
     "period": {

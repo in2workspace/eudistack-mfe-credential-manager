@@ -258,6 +258,9 @@
     "action": "Acció",
     "search": "Buscar per",
     "searchLabelSubject": "subjecte",
+    "identifierTypes": {
+      "organization_identifier": "ID de l’organització"
+    },
     "searchPlaceholderSubject": "Joan Garcia",
     "statusLabel": {
       "DRAFT": "Esborrany",
@@ -715,6 +718,8 @@
     "custom": "Personalitzat"
   },
   "filters": {
+    "all": "Tots",
+    "allCredentialTypes": "Tots els tipus",
     "selectAnOption": "Selecciona una opció",
     "clearAll": "Netejar-ho tot",
     "clearFilter": "Esborra el filtre: {{filter}}",
@@ -740,7 +745,6 @@
     "resultsCount": "{{count}} esdeveniments",
     "resultsCountMore": "{{count}}+ esdeveniments",
     "emptyFiltered": "No hi ha esdeveniments que compleixin els filtres en aquest període.",
-    "emptyInLoaded": "No hi ha esdeveniments d'aquests tipus en el que s'ha carregat. Prem «Mostra més resultats» per continuar cercant.",
     "clearFilters": "Treure els filtres",
     "footer": "Les teves consultes queden registrades.",
     "period": {

@@ -7,11 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.16.3] - 2026-12-21
+
+### Fixed
+- **EUD-409 — after a deployment the portal no longer shows translation keys**: the browser kept `assets/i18n/{lang}.json` for a year, so a person who had already opened the portal could get the new screens (credentials, audit) with the old texts and see their keys. The texts are now asked for as `assets/i18n/{lang}.json?v=<id>`, where `<id>` is a hash of `src/assets/i18n/*.json` that `npm run i18n:generate` writes before every build, test run and `npm start` (not committed); a text file that is not valid JSON stops the build. The files keep their path. The deployment workflows use the `eudistack-devops-workflows` revision that uploads the texts with `Cache-Control: no-cache` and publishes `index.html` after the CloudFront invalidation; the PRO fallback asks for `release_workflow_sha`, the central release workflow revision the release run used.
+
+## [3.16.2] - 2026-12-18
+
+### Fixed
+- **EUD-411 — The audit event type filter only looked at the events loaded**: "Tipos de evento" is now resolved by the audit API over the whole period (`event_type`, comma separated), also for the next page, instead of hiding rows in the browser. The same dropdown offers every type of the catalogue (51 types) by its translated name, in alphabetical order, and stays on screen while loading, on error and with no results. "Confirmar" and clearing the filter query at once with the period, actor and types on screen, even with another request on its way (the latest wins); with an invalid period the choice is kept for the next query. "Filtrar por este actor" keeps the types of the active query and "Quitar filtros" queries without actor nor types. The notice "No hay eventos de esos tipos en lo cargado" is gone.
+
+## [3.16.1] - 2026-12-18
+
+### Fixed
+- **The credential type filter is single-choice**: its checkboxes let several types be ticked, but the list was filtered by the last one only (the API takes one catalogue entry per request, EUD-303 AC-03), and on reopening only that one was ticked. It now offers radio buttons headed by «All types», which stands for no filter; the chip's clear button still takes the filter off. `app-filter-dropdown` gets the `multiple` input (true by default) and `allOptionLabel`, so the state and organization filters keep their checkboxes. The radio group is one tab stop: the arrows move inside it, Tab leaves it. New texts `filters.all` and `filters.allCredentialTypes` in es, en, ca and fi. The request to the API, `all_versions` included, does not change.
+
+## [3.16.0] - 2026-12-17
+
+### Changed
+- **EUD-406 — The machine's key only with direct delivery**: the issuance form generates the key pair of a LEARCredentialMachine, sends its public half as `holder_key` and shows the private key in the result only when it is delivered `direct`. With `ui` or `email` the request carries no `holder_key` and no `mandatee.id`, and the result has no key section: the Issuer binds the machine to the key the wallet proves when it redeems the offer, and refuses a `holder_key` in those modes (EUD-254 AD-8). Deploy it with the Issuer of the same order: the previous form sends a `holder_key` with `ui` and `email`, which that Issuer refuses with 400.
+- **EUD-406 — Direct is not withheld from bound types**: the delivery options follow the tenant's catalogue entry, which may offer `direct` for any type (EUD-254 AD-9). Without a catalogue entry the form still offers `ui` and `email` only.
+
+### Removed
+- **EUD-406 — What the wallet path no longer needs**: the result dialog of a `ui` or `email` emission loses its key section, its close guard and its gated "Done", which no emission could reach any more; the key section stays on the `direct` result. `requiresHolderBinding` (helper and `CredentialIssuerMetadataService` method) is removed: nothing reads it since the delivery options stopped depending on binding.
+
 ## [3.15.3] - 2026-12-17
 
 ### Fixed
-
-- **EUD-409 — after a deployment the portal no longer shows translation keys**: the browser kept `assets/i18n/{lang}.json` for a year, so a person who had already opened the portal could get the new screens (credentials, audit) with the old texts and see their keys. The texts are now asked for as `assets/i18n/{lang}.json?v=<id>`, where `<id>` is a hash of `src/assets/i18n/*.json` that `npm run i18n:generate` writes before every build, test run and `npm start` (not committed); a text file that is not valid JSON stops the build. The files keep their path. The deployment workflows use the `eudistack-devops-workflows` revision that uploads the texts with `Cache-Control: no-cache` and publishes `index.html` after the CloudFront invalidation; the PRO fallback asks for `release_workflow_sha`, the central release workflow revision the release run used.
+- **EUD-392 — The search field label shows translation keys (QA ISSUER-LIST-02)**: «Search by» was followed by the key of the subject, or by the technical name of the search identifier (`organization_identifier` in DOME), instead of its text. The label is computed again when the texts of the language finish loading, not only when the language changes, and `organization_identifier` gets its text in es, en and ca (`credentialManagement.identifierTypes`). In the «search by» selector each identifier starts with a capital, like «Subject».
 
 ## [3.15.2] - 2026-12-17
 

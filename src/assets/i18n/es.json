@@ -258,6 +258,9 @@
     "action": "Acción",
     "search": "Buscar por",
     "searchLabelSubject": "sujeto",
+    "identifierTypes": {
+      "organization_identifier": "ID de organización"
+    },
     "searchPlaceholderSubject": "Juan García",
     "statusLabel": {
       "DRAFT": "Borrador",
@@ -715,6 +718,8 @@
     "custom": "Personalizado"
   },
   "filters": {
+    "all": "Todos",
+    "allCredentialTypes": "Todos los tipos",
     "selectAnOption": "Selecciona una opción",
     "clearAll": "Limpiar todo",
     "clearFilter": "Borrar filtro: {{filter}}",
@@ -740,7 +745,6 @@
     "resultsCount": "{{count}} eventos",
     "resultsCountMore": "{{count}}+ eventos",
     "emptyFiltered": "No hay eventos que cumplan los filtros en este periodo.",
-    "emptyInLoaded": "No hay eventos de esos tipos en lo cargado. Pulsa «Mostrar más resultados» para seguir buscando.",
     "clearFilters": "Quitar filtros",
     "footer": "Tus consultas quedan registradas.",
     "period": {
