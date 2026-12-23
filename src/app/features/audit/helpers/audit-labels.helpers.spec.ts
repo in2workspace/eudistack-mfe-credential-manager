@@ -29,6 +29,14 @@ describe('audit label helpers', () => {
       expect(reasonKey('TooManyAttempts')).toBe('audit.reason.TooManyAttempts');
       expect(AUDIT_REASONS).toHaveLength(126);
     });
+
+    // Written out, as the audit API sends them: a misspelt code would still have its text and pass the other checks.
+    it('names the confirmation of the holder and its reasons as the catalogue does', () => {
+      const portal = AUDIT_EVENT_CATEGORIES.find(({ category }) => category === 'issuance_portal');
+
+      expect(portal?.types).toContain('IssuanceRequestConfirmed');
+      expect(AUDIT_REASONS).toEqual(expect.arrayContaining(['EmailNotVerified', 'JourneyClosed', 'RequestNotAvailable']));
+    });
   });
 
   describe('catalogue codes', () => {
