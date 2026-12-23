@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **EUD-409 — two places still showed translation keys**: the state filter of the credential list («Estado de la credencial») could show `Credentialdetails.valid`… when its texts arrived after the list was built — the portal asks for the language before its texts load, so the language did not change and the options were never recomputed; they are now recomputed on every translation event, as the audit screen and the search field already do. The power action `Read` had no text (`power.read`): added in es, en and ca.
+
 ## [3.16.3] - 2026-12-21
 
 ### Fixed

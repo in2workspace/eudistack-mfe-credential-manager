@@ -17,7 +17,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { distinctUntilChanged, map, take } from 'rxjs';
+import { distinctUntilChanged, map, merge, take } from 'rxjs';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatIcon } from '@angular/material/icon';
 import { FilterOption } from 'src/app/core/models/entity/lear-credential-management';
@@ -134,6 +134,15 @@ export class CredentialManagementComponent implements OnInit, AfterViewInit {
     this.translate.onLangChange.pipe(map(event => event.lang)),
     { initialValue: this.translate.currentLang }
   );
+  /**
+   * The last translation event. The portal asks for the language before its texts arrive, so the language does not
+   * change when they load (the signal keeps the same value): each event is a new object and the texts that are
+   * built with `instant()` are computed again once they are there.
+   */
+  private readonly translationsChanged = toSignal(
+    merge(this.translate.onLangChange, this.translate.onTranslationChange, this.translate.onDefaultLangChange),
+    { initialValue: null }
+  );
 
   protected readonly view = this.listState.view(this.mode);
   /** Every row loaded so far from the API, with the state filter and the search already applied by it. */
@@ -241,7 +250,7 @@ export class CredentialManagementComponent implements OnInit, AfterViewInit {
   });
 
   public readonly statusOptions = computed<FilterOption[]>(() => {
-    this.currentLang();
+    this.translationsChanged();
     return FILTERABLE_STATUSES.map(status => ({
       value: status,
       label: this.toSentenceCase(this.translate.instant(`credentialDetails.${status}`)),

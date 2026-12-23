@@ -387,6 +387,7 @@
     "update": "Update",
     "delete": "Delete",
     "upload": "Upload",
+    "read": "Read",
     "attest": "Attest",
     "administration": "Administration",
     "select": "Select a power",
