@@ -537,7 +537,7 @@ describe('AuditComponent', () => {
 
         await openTypes();
 
-        expect(AUDIT_EVENT_TYPES).toHaveLength(51);
+        expect(AUDIT_EVENT_TYPES).toHaveLength(52);
         expect(options()).toEqual(byName(AUDIT_EVENT_TYPES.map(type => `audit.eventType.${type}`)));
         expect(document.querySelector('.filter-dropdown-search input')).not.toBeNull();
       });
@@ -567,7 +567,7 @@ describe('AuditComponent', () => {
         await openTypes();
 
         expect(options()).toEqual(names(second));
-        expect(new Set(options()).size).toBe(51);
+        expect(new Set(options()).size).toBe(52);
         expect(auditEvents.list).toHaveBeenCalledTimes(afterConfirm);
         expect(afterConfirm).toBe(queries + 1);
         expect(chosenCount()).toBe('1');
@@ -862,7 +862,7 @@ describe('AuditComponent', () => {
       await settle();
 
       expect(lastQuery().eventTypes).toEqual([...AUDIT_EVENT_TYPES]);
-      expect(chosenCount()).toBe('51');
+      expect(chosenCount()).toBe('52');
     });
 
     // ac ES-01: an error keeps the dropdown with the choice, to change it or confirm it again.
