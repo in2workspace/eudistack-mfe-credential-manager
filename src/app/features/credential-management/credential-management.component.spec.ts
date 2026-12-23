@@ -294,6 +294,14 @@ describe('CredentialManagementComponent', () => {
       expect(component.statusOptions()[0].label).toBe('Credentialdetails.valid');
     });
 
+    it('names the states once the texts of the language arrive after the list is shown (EUD-409)', () => {
+      expect(component.statusOptions()[0].label).toBe('Credentialdetails.valid');
+
+      TestBed.inject(TranslateService).setTranslation('es', { credentialDetails: { VALID: 'VÁLIDA' } });
+
+      expect(component.statusOptions()[0].label).toBe('Válida');
+    });
+
     it('asks the API for the archived processes when Archived is chosen', () => {
       component.onStatusFilterChange(['ARCHIVED']);
 
