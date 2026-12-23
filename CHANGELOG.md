@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.17.0] - 2026-12-23
+
 ### Added
 - **EUD-419 — The holder's confirmation in the audit section**: the event type `IssuanceRequestConfirmed` of the issuance portal and the reasons `EmailNotVerified`, `RequestNotAvailable` and `JourneyClosed` (audit catalogue 2.7.0) have their texts in es, ca, en and fi. "Tipos de evento" offers the new type (52 types).
 
