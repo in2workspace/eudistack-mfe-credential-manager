@@ -1,5 +1,5 @@
 /**
- * Categories, event types, results and reasons of the audit event catalogue 2.6.0 (`catalogo-eventos.yaml`
+ * Categories, event types, results and reasons of the audit event catalogue 2.7.0 (`catalogo-eventos.yaml`
  * of EUD-329), copied by hand with each catalogue version (design EUD-331 AD-1, AD-2). The categories only mirror
  * the catalogue: the section does not show them. Types, results and reasons have a translation under
  * `audit.eventType.*`, `audit.result.*` and `audit.reason.*`, so the section never shows a catalogue code;
@@ -62,6 +62,7 @@ export const AUDIT_EVENT_CATEGORIES = [
       'JourneyWithdrawn',
       'PortalIssuanceRequested',
       'OfferRenewalRequested',
+      'IssuanceRequestConfirmed',
       'IssuanceRequestSaved',
       'OnboardingTicketRequested',
       'EmailVerificationCodeRequested',
@@ -123,6 +124,7 @@ export const AUDIT_REASONS = [
   'DatabasePermissionMissing',
   'DatabasePolicyDenied',
   'DeliveryFailed',
+  'EmailNotVerified',
   'EmailUnavailable',
   'ErrorResponse',
   'EventIdConflict',
@@ -154,6 +156,7 @@ export const AUDIT_REASONS = [
   'InvalidTransactionCode',
   'IssuanceNotFound',
   'IssuerNotTrusted',
+  'JourneyClosed',
   'KeyInUse',
   'LevelNotMet',
   'ListFull',
@@ -176,6 +179,7 @@ export const AUDIT_REASONS = [
   'PublicationFailed',
   'Rejected',
   'RequestExpired',
+  'RequestNotAvailable',
   'RequestSaved',
   'RequiredAttributesNotDisclosed',
   'ResendTooSoon',

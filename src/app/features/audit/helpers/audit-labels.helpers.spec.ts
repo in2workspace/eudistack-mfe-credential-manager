@@ -7,8 +7,8 @@ import {
 
 describe('audit label helpers', () => {
 
-  // Catalogue 2.6.0 (design EUD-331 AD-1, AD-2): 12 categories in catalogue order, every type in one of them.
-  describe('catalogue 2.6.0', () => {
+  // Catalogue 2.7.0 (design EUD-331 AD-1, AD-2): 12 categories in catalogue order, every type in one of them.
+  describe('catalogue 2.7.0', () => {
     it('has the 12 categories of the catalogue, in its order', () => {
       expect(AUDIT_EVENT_CATEGORIES.map(({ category }) => category)).toEqual([
         'issuance', 'lifecycle', 'issuance_queries', 'status_lists', 'signing', 'configuration', 'authorization',
@@ -17,17 +17,17 @@ describe('audit label helpers', () => {
     });
 
     it('lists every type once, derived from the categories', () => {
-      expect(AUDIT_EVENT_TYPES).toHaveLength(51);
+      expect(AUDIT_EVENT_TYPES).toHaveLength(52);
       expect(new Set(AUDIT_EVENT_TYPES).size).toBe(AUDIT_EVENT_TYPES.length);
     });
 
-    it('has the 14 types of the issuance portal and their reasons', () => {
+    it('has the 15 types of the issuance portal and their reasons', () => {
       const portal = AUDIT_EVENT_CATEGORIES.find(({ category }) => category === 'issuance_portal');
 
-      expect(portal?.types).toHaveLength(14);
+      expect(portal?.types).toHaveLength(15);
       expect(eventTypeKey('EmailVerificationCodeChecked')).toBe('audit.eventType.EmailVerificationCodeChecked');
       expect(reasonKey('TooManyAttempts')).toBe('audit.reason.TooManyAttempts');
-      expect(AUDIT_REASONS).toHaveLength(123);
+      expect(AUDIT_REASONS).toHaveLength(126);
     });
   });
 
